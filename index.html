@@ -1,4 +1,4 @@
-```html
+html
 <!DOCTYPE html>
 <html lang="pl">
 <head>
@@ -309,82 +309,103 @@
             z-index: 15;
             pointer-events: none;
             display: none;
+            touch-action: none;
         }
 
         #joy-zone {
             position: absolute;
             bottom: 24px;
             left: 24px;
-            width: 120px;
-            height: 120px;
+            width: 132px;
+            height: 132px;
             border-radius: 50%;
-            background: rgba(255, 255, 255, 0.08);
-            border: 2px solid rgba(255, 255, 255, 0.25);
+            background: radial-gradient(circle, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.14) 100%);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 0 18px rgba(0, 0, 0, 0.65);
             pointer-events: auto;
+            touch-action: none;
         }
 
         #joy-knob {
             position: absolute;
             top: 50%;
             left: 50%;
-            width: 46px;
-            height: 46px;
-            margin-left: -23px;
-            margin-top: -23px;
+            width: 52px;
+            height: 52px;
+            margin-left: -26px;
+            margin-top: -26px;
             border-radius: 50%;
-            background: rgba(200, 40, 40, 0.7);
+            background: radial-gradient(circle at 35% 35%, #ff4d4d, #800000);
             border: 2px solid #fff;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.8);
+            transition: background 0.15s ease;
+        }
+
+        #joy-zone.active #joy-knob {
+            background: radial-gradient(circle at 35% 35%, #ff7675, #b81414);
         }
 
         #look-zone {
             position: absolute;
             top: 0;
             right: 0;
-            width: 55%;
+            width: 56%;
             height: 100%;
             pointer-events: auto;
+            touch-action: none;
         }
 
         .mobile-btns {
             position: absolute;
-            bottom: 24px;
-            right: 20px;
+            bottom: 22px;
+            right: 18px;
             display: grid;
-            grid-template-columns: repeat(2, 56px);
-            gap: 10px;
+            grid-template-columns: repeat(2, 64px);
+            gap: 12px;
             pointer-events: auto;
             z-index: 16;
+            touch-action: none;
         }
 
         .m-btn {
-            width: 56px;
-            height: 56px;
+            width: 64px;
+            height: 64px;
             border-radius: 50%;
-            background: rgba(15, 20, 25, 0.85);
+            background: rgba(12, 16, 22, 0.88);
             border: 2px solid #576574;
-            color: #fff;
+            color: #ecf0f1;
             font-family: var(--font-mono);
             font-weight: bold;
-            font-size: 12px;
+            font-size: 10px;
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.6);
+            gap: 2px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.75);
+            touch-action: none;
         }
 
-        .m-btn:active {
+        .m-btn .m-icon {
+            font-size: 18px;
+            line-height: 1;
+        }
+
+        .m-btn:active, .m-btn.toggled {
             background: var(--blood-red);
             border-color: #fff;
-            transform: scale(0.94);
+            color: #fff;
+            transform: scale(0.95);
+            box-shadow: 0 0 14px rgba(255, 42, 42, 0.6);
         }
 
         #m-pause-btn {
             position: absolute;
             top: 14px;
             left: 14px;
-            width: 40px;
-            height: 40px;
-            border-radius: 6px;
+            width: 46px;
+            height: 46px;
+            border-radius: 8px;
             pointer-events: auto;
             z-index: 16;
         }
@@ -677,14 +698,14 @@
 
     <!-- STEROWANIE MOBILNE -->
     <div id="mobile-controls">
-        <button class="m-btn" id="m-pause-btn">II</button>
+        <button class="m-btn" id="m-pause-btn" aria-label="Pauza"><span class="m-icon">⏸</span><span>ESC</span></button>
         <div id="joy-zone"><div id="joy-knob"></div></div>
         <div id="look-zone"></div>
         <div class="mobile-btns">
-            <button class="m-btn" id="m-flash-btn">LATARKA</button>
-            <button class="m-btn" id="m-interact-btn">UŻYJ [E]</button>
-            <button class="m-btn" id="m-sprint-btn">BIEG</button>
-            <button class="m-btn" id="m-journal-btn">AKTA</button>
+            <button class="m-btn" id="m-flash-btn"><span class="m-icon">🔦</span><span>LATARKA</span></button>
+            <button class="m-btn" id="m-interact-btn"><span class="m-icon">✋</span><span>UŻYJ [E]</span></button>
+            <button class="m-btn" id="m-sprint-btn"><span class="m-icon">⚡</span><span>SPRINT</span></button>
+            <button class="m-btn" id="m-journal-btn"><span class="m-icon">📋</span><span>AKTA [J]</span></button>
         </div>
     </div>
 
@@ -744,8 +765,12 @@
                 <input type="range" id="opt-vol" min="0" max="100" value="70">
             </div>
             <div class="option-row">
-                <label for="opt-mobile">Wymuś sterowanie dotykowe (Mobile HUD):</label>
-                <input type="checkbox" id="opt-mobile" style="width: 20px; height: 20px;">
+                <label for="opt-mobile-mode">Sterowanie dotykowe (Mobile HUD):</label>
+                <select id="opt-mobile-mode" style="background: #161b20; color: #fff; border: 1px solid #444; padding: 6px 10px; border-radius: 4px; font-family: var(--font-mono); font-weight: bold;">
+                    <option value="auto">AUTO (Wykryj ekran)</option>
+                    <option value="on">WŁ. (Zawsze widoczne)</option>
+                    <option value="off">WYŁ. (Tylko klawiatura)</option>
+                </select>
             </div>
             <div style="text-align: right;">
                 <button class="btn" id="btn-close-options">ZAPISZ I WRÓĆ</button>
@@ -1595,7 +1620,7 @@
         options: {
             sensitivity: 5,
             volume: 0.7,
-            forceMobile: false
+            mobileMode: 'auto' // 'auto' | 'on' | 'off'
         }
     };
 
@@ -2129,12 +2154,16 @@
             if (keys['ArrowLeft'] || keys['KeyQ']) rotatePlayer(-2.2 * dt);
             if (keys['ArrowRight']) rotatePlayer(2.2 * dt);
 
-            const wantsSprint = (keys['ShiftLeft'] || keys['ShiftRight'] || mobileSprint) && (moveForward !== 0 || moveStrafe !== 0);
+            const wantsSprint = (keys['ShiftLeft'] || keys['ShiftRight'] || mobileSprintHold || mobileSprintToggle) && (moveForward !== 0 || moveStrafe !== 0);
             if (wantsSprint && p.stamina > 5) {
                 isSprinting = true;
                 p.stamina = Math.max(0, p.stamina - dt * 28);
             } else {
                 p.stamina = Math.min(100, p.stamina + dt * 16);
+                if (p.stamina <= 5 && mobileSprintToggle) {
+                    mobileSprintToggle = false;
+                    document.getElementById('m-sprint-btn')?.classList.remove('toggled');
+                }
             }
 
             const speed = (isSprinting ? 4.8 : 2.9) * dt;
@@ -2660,86 +2689,10 @@
 
         // Przedmioty na odkrytej mapie
         state.items.forEach(item => {
-            if (item.collected || item.type === 'bed') return;
-            const ix = Math.floor(item.x);
-            const iy = Math.floor(item.y);
-            if (state.explored[iy] && state.explored[iy][ix]) {
-                miniCtx.fillStyle = item.type === 'code' ? '#2ecc71' : '#f1c40f';
-                miniCtx.fillRect(item.x * cell - 2, item.y * cell - 2, 4, 4);
-            }
-        });
-
-        // Gracz
-        const p = state.player;
-        miniCtx.fillStyle = '#ff2a2a';
-        miniCtx.beginPath();
-        miniCtx.arc(p.x * cell, p.y * cell, 3, 0, Math.PI * 2);
-        miniCtx.fill();
-
-        miniCtx.strokeStyle = '#ff2a2a';
-        miniCtx.beginPath();
-        miniCtx.moveTo(p.x * cell, p.y * cell);
-        miniCtx.lineTo((p.x + p.dirX * 1.5) * cell, (p.y + p.dirY * 1.5) * cell);
-        miniCtx.stroke();
-    }
-
-    /* ========================================================================
-       10. PĘTLA GŁÓWNA I STEROWANIE (DESKTOP + MOBILE)
-       ======================================================================== */
-    function gameLoop(timestamp) {
-        const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
-        lastTime = timestamp;
-
-        if (state.running && !state.paused) {
-            updateGame(dt);
-            renderScene();
-            renderMinimap();
-        }
-        requestAnimationFrame(gameLoop);
-    }
-
-    // Klawiatura
-    window.addEventListener('keydown', e => {
-        keys[e.code] = true;
-        if (!state.running) return;
-
-        if (e.code === 'KeyF' && !state.paused) {
-            if (state.player.battery > 0) {
-                state.player.flashlight = !state.player.flashlight;
-                sound.playClick(750);
-            } else {
-                showMemeTicker("Bateria rozładowana! Szukaj żółtych baterii.");
-            }
-        } else if (e.code === 'KeyE' && !state.paused) {
-            handleInteract();
-        } else if (e.code === 'KeyJ') {
-            toggleJournal();
-        } else if (e.code === 'Escape') {
-            togglePause();
-        }
-    });
-
-    window.addEventListener('keyup', e => {
-        keys[e.code] = false;
-    });
-
-    // Pointer Lock i obrót myszą
-    canvas.addEventListener('click', () => {
-        if (state.running && !state.paused && document.pointerLockElement !== canvas) {
-            canvas.requestPointerLock?.();
-        }
-    });
-
-    window.addEventListener('mousemove', e => {
-        if (document.pointerLockElement === canvas && state.running && !state.paused) {
-            const sens = state.options.sensitivity * 0.0007;
-            rotatePlayer(e.movementX * sens);
-        }
-    });
-
-    // Sterowanie dotykowe (Mobile)
+    // Sterowanie dotykowe (Mobile Multi-Touch)
     const mobileJoy = { x: 0, y: 0, active: false, id: null };
-    let mobileSprint = false;
+    let mobileSprintHold = false;
+    let mobileSprintToggle = false;
     let lookTouchId = null;
     let lastLookX = 0;
 
@@ -2748,27 +2701,40 @@
         const joyKnob = document.getElementById('joy-knob');
         const lookZone = document.getElementById('look-zone');
 
+        // Zapobieganie przypadkowemu pinch-to-zoom i przewijaniu na całej stronie podczas gry
+        document.addEventListener('touchmove', e => {
+            if (state.running && !state.paused) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        document.addEventListener('gesturestart', e => e.preventDefault());
+
         joyZone.addEventListener('touchstart', e => {
             e.preventDefault();
+            if (mobileJoy.active) return;
             const t = e.changedTouches[0];
             mobileJoy.active = true;
             mobileJoy.id = t.identifier;
+            joyZone.classList.add('active');
             updateJoystick(t);
-        });
+        }, { passive: false });
 
         joyZone.addEventListener('touchmove', e => {
             e.preventDefault();
             for (let t of e.changedTouches) {
                 if (t.identifier === mobileJoy.id) updateJoystick(t);
             }
-        });
+        }, { passive: false });
 
         const endJoy = e => {
             for (let t of e.changedTouches) {
                 if (t.identifier === mobileJoy.id) {
                     mobileJoy.active = false;
+                    mobileJoy.id = null;
                     mobileJoy.x = 0;
                     mobileJoy.y = 0;
+                    joyZone.classList.remove('active');
                     joyKnob.style.transform = `translate(0px, 0px)`;
                 }
             }
@@ -2780,7 +2746,7 @@
             const rect = joyZone.getBoundingClientRect();
             const cx = rect.left + rect.width / 2;
             const cy = rect.top + rect.height / 2;
-            const maxR = rect.width / 2 - 15;
+            const maxR = rect.width / 2 - 22;
             let dx = touch.clientX - cx;
             let dy = touch.clientY - cy;
             const dist = Math.hypot(dx, dy);
@@ -2789,15 +2755,21 @@
                 dy = (dy / dist) * maxR;
             }
             joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-            mobileJoy.x = dx / maxR;
-            mobileJoy.y = -dy / maxR;
+            // Martwa strefa 12% dla stabilności
+            const normX = dx / maxR;
+            const normY = -dy / maxR;
+            mobileJoy.x = Math.abs(normX) < 0.12 ? 0 : normX;
+            mobileJoy.y = Math.abs(normY) < 0.12 ? 0 : normY;
         }
 
+        // Strefa rozglądania się (Multi-touch odporna na jednoczesne użycie joysticka)
         lookZone.addEventListener('touchstart', e => {
+            e.preventDefault();
+            if (lookTouchId !== null) return;
             const t = e.changedTouches[0];
             lookTouchId = t.identifier;
             lastLookX = t.clientX;
-        });
+        }, { passive: false });
 
         lookZone.addEventListener('touchmove', e => {
             e.preventDefault();
@@ -2805,29 +2777,86 @@
                 if (t.identifier === lookTouchId && state.running && !state.paused) {
                     const dx = t.clientX - lastLookX;
                     lastLookX = t.clientX;
-                    rotatePlayer(dx * state.options.sensitivity * 0.0014);
+                    rotatePlayer(dx * state.options.sensitivity * 0.0016);
                 }
             }
-        });
+        }, { passive: false });
 
-        document.getElementById('m-flash-btn').addEventListener('click', () => {
+        const endLook = e => {
+            for (let t of e.changedTouches) {
+                if (t.identifier === lookTouchId) {
+                    lookTouchId = null;
+                }
+            }
+        };
+        lookZone.addEventListener('touchend', endLook);
+        lookZone.addEventListener('touchcancel', endLook);
+
+        // Przyciski akcji (obsługa dotyku i kliknięcia)
+        const bindActionBtn = (id, fn) => {
+            const btn = document.getElementById(id);
+            btn.addEventListener('touchstart', e => {
+                e.preventDefault();
+                e.stopPropagation();
+                fn();
+            }, { passive: false });
+            btn.addEventListener('click', e => {
+                if (e.detail > 0) fn(); // Kliknięcie myszą (gdy wymuszony tryb mobile na PC)
+            });
+        };
+
+        bindActionBtn('m-flash-btn', () => {
             if (state.player.battery > 0) {
                 state.player.flashlight = !state.player.flashlight;
                 sound.playClick(750);
+            } else {
+                showMemeTicker("Bateria rozładowana! Szukaj żółtych baterii.");
             }
         });
-        document.getElementById('m-interact-btn').addEventListener('click', handleInteract);
-        document.getElementById('m-journal-btn').addEventListener('click', toggleJournal);
-        document.getElementById('m-pause-btn').addEventListener('click', togglePause);
+        bindActionBtn('m-interact-btn', handleInteract);
+        bindActionBtn('m-journal-btn', toggleJournal);
+        bindActionBtn('m-pause-btn', togglePause);
 
+        // Przycisk SPRINT: krótkie tapnięcie przełącza sprint (toggle), przytrzymanie utrzymuje sprint
         const sprintBtn = document.getElementById('m-sprint-btn');
-        sprintBtn.addEventListener('touchstart', e => { e.preventDefault(); mobileSprint = true; });
-        sprintBtn.addEventListener('touchend', () => { mobileSprint = false; });
+        let sprintTouchStartTime = 0;
+
+        sprintBtn.addEventListener('touchstart', e => {
+            e.preventDefault();
+            e.stopPropagation();
+            sprintTouchStartTime = performance.now();
+            mobileSprintHold = true;
+            sprintBtn.classList.add('toggled');
+        }, { passive: false });
+
+        sprintBtn.addEventListener('touchend', e => {
+            e.preventDefault();
+            const duration = performance.now() - sprintTouchStartTime;
+            mobileSprintHold = false;
+            if (duration < 220) {
+                mobileSprintToggle = !mobileSprintToggle;
+            } else {
+                mobileSprintToggle = false;
+            }
+            sprintBtn.classList.toggle('toggled', mobileSprintToggle);
+        });
+
+        sprintBtn.addEventListener('click', e => {
+            if (e.detail > 0) {
+                mobileSprintToggle = !mobileSprintToggle;
+                sprintBtn.classList.toggle('toggled', mobileSprintToggle);
+            }
+        });
     }
 
     function checkMobileVisibility() {
-        const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || state.options.forceMobile;
-        document.getElementById('mobile-controls').style.display = (isTouch && state.running) ? 'block' : 'none';
+        const mode = state.options.mobileMode;
+        const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+        const show = (mode === 'on') || (mode === 'auto' && isTouch);
+        document.getElementById('mobile-controls').style.display = (show && state.running) ? 'block' : 'none';
+        // Ukryj znacznik czasu VHS w lewym górnym rogu, gdy widoczny jest przycisk pauzy mobile
+        const tsEl = document.getElementById('vhs-timestamp');
+        if (tsEl) tsEl.style.left = (show && state.running) ? '70px' : '18px';
     }
 
     /* ========================================================================
@@ -2897,7 +2926,7 @@
     document.getElementById('btn-close-options').addEventListener('click', () => {
         state.options.sensitivity = Number(document.getElementById('opt-sens').value);
         state.options.volume = Number(document.getElementById('opt-vol').value) / 100;
-        state.options.forceMobile = document.getElementById('opt-mobile').checked;
+        state.options.mobileMode = document.getElementById('opt-mobile-mode').value;
         sound.setVolume(state.options.volume);
         document.getElementById('screen-options').classList.add('hidden');
         document.getElementById('screen-menu').classList.remove('hidden');
@@ -2995,4 +3024,3 @@
 </script>
 </body>
 </html>
-```
