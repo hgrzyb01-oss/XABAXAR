@@ -1,0 +1,2998 @@
+```html
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>XANAXAR – ODDZIAŁ OSTATNIEJ IGŁY</title>
+    <style>
+        /* ==========================================================================
+           STYLE GLOBALNE I KLIMAT VHS / HORROR SZPITALNY
+           ========================================================================== */
+        :root {
+            --bg-dark: #060708;
+            --blood-red: #b81414;
+            --blood-bright: #ff2a2a;
+            --toxic-green: #2ecc71;
+            --xanax-purple: #9b59b6;
+            --panel-bg: rgba(10, 12, 14, 0.92);
+            --border-color: #2c353d;
+            --text-main: #d8dee4;
+            --text-muted: #7f8c8d;
+            --font-mono: 'Courier New', Courier, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: var(--font-mono);
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #000;
+        }
+
+        canvas#view {
+            width: 100%;
+            height: 100%;
+            display: block;
+            image-rendering: pixelated;
+        }
+
+        /* Nakładka VHS: linie skanowania, winieta, aberracja */
+        #vhs-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 5;
+            background: 
+                linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%),
+                radial-gradient(circle at center, transparent 55%, rgba(0, 0, 0, 0.85) 100%);
+            background-size: 100% 4px, 100% 100%;
+            transition: box-shadow 0.2s ease;
+        }
+
+        #vhs-timestamp {
+            position: absolute;
+            top: 14px;
+            left: 18px;
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.65);
+            text-shadow: 1px 1px 0 #000, -1px 0 2px rgba(255,0,0,0.6);
+            letter-spacing: 1px;
+            pointer-events: none;
+            z-index: 6;
+        }
+
+        #damage-flash {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 7;
+            background: radial-gradient(circle, transparent 40%, rgba(180, 0, 0, 0.75) 100%);
+            opacity: 0;
+            transition: opacity 0.15s ease-out;
+        }
+
+        #locker-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 6;
+            display: none;
+            background: repeating-linear-gradient(
+                90deg,
+                rgba(5, 7, 9, 0.96) 0%,
+                rgba(5, 7, 9, 0.96) 22%,
+                transparent 23%,
+                transparent 27%,
+                rgba(5, 7, 9, 0.96) 28%,
+                rgba(5, 7, 9, 0.96) 72%,
+                transparent 73%,
+                transparent 77%,
+                rgba(5, 7, 9, 0.96) 78%,
+                rgba(5, 7, 9, 0.96) 100%
+            );
+        }
+
+        /* ==========================================================================
+           HUD (INTERFEJS W TRAKCIE GRY)
+           ========================================================================== */
+        #hud {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            display: none;
+        }
+
+        .hud-top-right {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+        }
+
+        #minimap-wrap {
+            border: 2px solid var(--border-color);
+            background: rgba(5, 8, 10, 0.85);
+            padding: 3px;
+            border-radius: 4px;
+            box-shadow: 0 0 12px rgba(0,0,0,0.8);
+        }
+
+        canvas#minimap {
+            display: block;
+            width: 130px;
+            height: 130px;
+        }
+
+        .objective-box {
+            background: rgba(10, 12, 15, 0.85);
+            border-left: 3px solid var(--blood-red);
+            padding: 6px 10px;
+            font-size: 12px;
+            max-width: 240px;
+            text-align: right;
+            border-radius: 2px;
+        }
+
+        .hud-bottom-left {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            background: rgba(8, 10, 12, 0.8);
+            padding: 10px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            min-width: 210px;
+        }
+
+        .stat-row {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .stat-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+
+        .bar-bg {
+            width: 100%;
+            height: 8px;
+            background: #1a1f24;
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid #2d343b;
+        }
+
+        .bar-fill {
+            height: 100%;
+            transition: width 0.15s ease;
+        }
+
+        #hp-bar { background: linear-gradient(90deg, #7a0c0c, #e74c3c); width: 100%; }
+        #fear-bar { background: linear-gradient(90deg, #4a235a, #9b59b6); width: 10%; }
+        #bat-bar { background: linear-gradient(90deg, #9a7d0a, #f1c40f); width: 100%; }
+        #stam-bar { background: linear-gradient(90deg, #1e8449, #2ecc71); width: 100%; }
+
+        .inventory-strip {
+            display: flex;
+            gap: 8px;
+            margin-top: 4px;
+            padding-top: 6px;
+            border-top: 1px dashed #2d343b;
+            font-size: 12px;
+            flex-wrap: wrap;
+        }
+
+        .inv-badge {
+            background: #15191e;
+            border: 1px solid #343d46;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #bdc3c7;
+        }
+
+        .inv-badge.active {
+            border-color: var(--toxic-green);
+            color: var(--toxic-green);
+        }
+
+        /* Celownik i podpowiedź interakcji */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 6px;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            transition: transform 0.1s, background 0.1s;
+        }
+
+        #crosshair.interactable {
+            width: 12px;
+            height: 12px;
+            background: transparent;
+            border: 2px solid #f1c40f;
+        }
+
+        #interact-prompt {
+            position: absolute;
+            top: 55%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid #f1c40f;
+            color: #f1c40f;
+            padding: 4px 10px;
+            font-size: 13px;
+            border-radius: 4px;
+            display: none;
+            white-space: nowrap;
+        }
+
+        /* Komunikaty memowe i dialogi wrogów */
+        #meme-ticker {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 5, 5, 0.88);
+            border: 1px solid var(--blood-red);
+            color: #ff9f9f;
+            padding: 6px 14px;
+            font-size: 12px;
+            border-radius: 4px;
+            text-align: center;
+            max-width: 90vw;
+            box-shadow: 0 0 15px rgba(184, 20, 20, 0.35);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        #enemy-subtitle {
+            position: absolute;
+            top: 18%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.85);
+            border-left: 4px solid var(--blood-bright);
+            border-right: 4px solid var(--blood-bright);
+            color: #fff;
+            padding: 8px 16px;
+            font-size: 15px;
+            font-weight: bold;
+            text-align: center;
+            display: none;
+            max-width: 85vw;
+            text-shadow: 0 0 6px #ff0000;
+        }
+
+        /* ==========================================================================
+           STEROWANIE MOBILNE (DOTYKOWE)
+           ========================================================================== */
+        #mobile-controls {
+            position: absolute;
+            inset: 0;
+            z-index: 15;
+            pointer-events: none;
+            display: none;
+        }
+
+        #joy-zone {
+            position: absolute;
+            bottom: 24px;
+            left: 24px;
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.08);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            pointer-events: auto;
+        }
+
+        #joy-knob {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 46px;
+            height: 46px;
+            margin-left: -23px;
+            margin-top: -23px;
+            border-radius: 50%;
+            background: rgba(200, 40, 40, 0.7);
+            border: 2px solid #fff;
+        }
+
+        #look-zone {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 55%;
+            height: 100%;
+            pointer-events: auto;
+        }
+
+        .mobile-btns {
+            position: absolute;
+            bottom: 24px;
+            right: 20px;
+            display: grid;
+            grid-template-columns: repeat(2, 56px);
+            gap: 10px;
+            pointer-events: auto;
+            z-index: 16;
+        }
+
+        .m-btn {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: rgba(15, 20, 25, 0.85);
+            border: 2px solid #576574;
+            color: #fff;
+            font-family: var(--font-mono);
+            font-weight: bold;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.6);
+        }
+
+        .m-btn:active {
+            background: var(--blood-red);
+            border-color: #fff;
+            transform: scale(0.94);
+        }
+
+        #m-pause-btn {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            width: 40px;
+            height: 40px;
+            border-radius: 6px;
+            pointer-events: auto;
+            z-index: 16;
+        }
+
+        /* ==========================================================================
+           EKRANY MODALNE (MENU, INTRO, DZIENNIK, PAUZA, KONIEC)
+           ========================================================================== */
+        .screen-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 30;
+            background: radial-gradient(circle at center, rgba(16, 18, 22, 0.94) 0%, rgba(4, 5, 6, 0.99) 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            text-align: center;
+            overflow-y: auto;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .game-title {
+            font-size: clamp(28px, 6vw, 54px);
+            color: var(--blood-bright);
+            text-shadow: 0 0 15px rgba(255, 0, 0, 0.7), 3px 3px 0 #1a0000;
+            letter-spacing: 3px;
+            margin-bottom: 6px;
+            animation: flickerTitle 4s infinite;
+        }
+
+        .game-subtitle {
+            font-size: clamp(13px, 2.5vw, 18px);
+            color: #95a5a6;
+            letter-spacing: 4px;
+            margin-bottom: 30px;
+            text-transform: uppercase;
+        }
+
+        @keyframes flickerTitle {
+            0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% { opacity: 1; }
+            20%, 24%, 55% { opacity: 0.45; }
+        }
+
+        .menu-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+            max-width: 320px;
+        }
+
+        .btn {
+            background: linear-gradient(180deg, #1c2228 0%, #101417 100%);
+            color: var(--text-main);
+            border: 1px solid #3c4650;
+            border-left: 4px solid var(--blood-red);
+            padding: 13px 20px;
+            font-family: var(--font-mono);
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.15s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn:hover:not(:disabled) {
+            background: linear-gradient(180deg, #2d1212 0%, #1a0808 100%);
+            border-color: var(--blood-bright);
+            color: #fff;
+            transform: translateX(4px);
+            box-shadow: 0 0 12px rgba(255, 42, 42, 0.35);
+        }
+
+        .btn:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+            border-left-color: #555;
+        }
+
+        .modal-card {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-top: 3px solid var(--blood-red);
+            border-radius: 6px;
+            padding: 22px;
+            max-width: 680px;
+            width: 100%;
+            max-height: 85vh;
+            overflow-y: auto;
+            text-align: left;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.9);
+        }
+
+        .modal-card h2 {
+            color: var(--blood-bright);
+            margin-bottom: 14px;
+            border-bottom: 1px solid #2c353d;
+            padding-bottom: 8px;
+        }
+
+        .modal-card p, .modal-card li {
+            font-size: 14px;
+            line-height: 1.6;
+            margin-bottom: 10px;
+            color: #cfd8dc;
+        }
+
+        .modal-card ul {
+            padding-left: 20px;
+            margin-bottom: 16px;
+        }
+
+        .doc-item {
+            background: #0d1013;
+            border: 1px solid #2a323a;
+            border-left: 3px solid var(--xanax-purple);
+            padding: 12px;
+            margin-bottom: 12px;
+            border-radius: 4px;
+        }
+
+        .doc-item h3 {
+            color: #d2b4de;
+            font-size: 15px;
+            margin-bottom: 6px;
+        }
+
+        .option-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 1px dashed #2c353d;
+        }
+
+        input[type="range"] {
+            accent-color: var(--blood-bright);
+            width: 140px;
+        }
+
+        /* Konsola finałowa bossa */
+        .keypad-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            max-width: 240px;
+            margin: 16px auto;
+        }
+
+        .key-btn {
+            padding: 14px;
+            font-size: 18px;
+            font-family: var(--font-mono);
+            font-weight: bold;
+            background: #161b20;
+            color: #fff;
+            border: 1px solid #444;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .key-btn:hover { background: #2c353d; }
+
+        #code-display {
+            font-size: 26px;
+            letter-spacing: 8px;
+            text-align: center;
+            background: #050708;
+            border: 1px solid var(--toxic-green);
+            color: var(--toxic-green);
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+
+        /* Pasek zdrowia Bossa Xanaxara */
+        #boss-hud {
+            position: absolute;
+            top: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(440px, 85vw);
+            background: rgba(15, 5, 20, 0.9);
+            border: 2px solid var(--xanax-purple);
+            padding: 8px 12px;
+            border-radius: 6px;
+            display: none;
+            z-index: 12;
+        }
+
+        #boss-name {
+            color: #e8daef;
+            font-size: 13px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 4px;
+            letter-spacing: 1px;
+        }
+
+        #boss-hp-bar {
+            height: 10px;
+            width: 100%;
+            background: linear-gradient(90deg, #6c3483, #e74c3c);
+            transition: width 0.2s;
+        }
+
+        @media (max-width: 768px) {
+            .hud-bottom-left {
+                bottom: auto;
+                top: 62px;
+                left: 12px;
+                min-width: 165px;
+                padding: 6px 8px;
+            }
+            canvas#minimap {
+                width: 95px;
+                height: 95px;
+            }
+            .objective-box {
+                font-size: 10px;
+                max-width: 160px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- GŁÓWNY EKRAN 3D RAYCASTING -->
+    <canvas id="view"></canvas>
+
+    <!-- WARSTWY EFEKTÓW WIZUALNYCH -->
+    <div id="locker-overlay"></div>
+    <div id="damage-flash"></div>
+    <div id="vhs-overlay"></div>
+    <div id="vhs-timestamp">REC ● 03:14:07 AM | ODDZIAŁ ZAMKNIĘTY B-6</div>
+
+    <!-- HUD GRY -->
+    <div id="hud">
+        <div id="boss-hud">
+            <div id="boss-name">ARCYMAG NFZ-U: WIELKI XANAXAR</div>
+            <div class="bar-bg"><div id="boss-hp-bar"></div></div>
+        </div>
+
+        <div class="hud-top-right">
+            <div id="minimap-wrap">
+                <canvas id="minimap" width="140" height="140"></canvas>
+            </div>
+            <div class="objective-box" id="objective-text">
+                CEL: Znajdź 5 cyfr kodu dostępu i ucieknij z oddziału.
+            </div>
+        </div>
+
+        <div class="hud-bottom-left">
+            <div class="stat-row">
+                <div class="stat-label"><span>ZDROWIE (HP)</span><span id="hp-val">100%</span></div>
+                <div class="bar-bg"><div class="bar-fill" id="hp-bar"></div></div>
+            </div>
+            <div class="stat-row">
+                <div class="stat-label"><span>STRACH (SANITY)</span><span id="fear-val">10%</span></div>
+                <div class="bar-bg"><div class="bar-fill" id="fear-bar"></div></div>
+            </div>
+            <div class="stat-row">
+                <div class="stat-label"><span>BATERIA [F]</span><span id="bat-val">100%</span></div>
+                <div class="bar-bg"><div class="bar-fill" id="bat-bar"></div></div>
+            </div>
+            <div class="stat-row">
+                <div class="stat-label"><span>KONDYCJA [SHIFT]</span><span id="stam-val">100%</span></div>
+                <div class="bar-bg"><div class="bar-fill" id="stam-bar"></div></div>
+            </div>
+            <div class="inventory-strip">
+                <span class="inv-badge" id="inv-code">KOD: 0/5</span>
+                <span class="inv-badge" id="inv-key">KLUCZ: BRAK</span>
+                <span class="inv-badge" id="inv-docs">AKTA [J]: 0/6</span>
+            </div>
+        </div>
+
+        <div id="crosshair"></div>
+        <div id="interact-prompt">[E] Interakcja</div>
+        <div id="enemy-subtitle"></div>
+        <div id="meme-ticker"></div>
+    </div>
+
+    <!-- STEROWANIE MOBILNE -->
+    <div id="mobile-controls">
+        <button class="m-btn" id="m-pause-btn">II</button>
+        <div id="joy-zone"><div id="joy-knob"></div></div>
+        <div id="look-zone"></div>
+        <div class="mobile-btns">
+            <button class="m-btn" id="m-flash-btn">LATARKA</button>
+            <button class="m-btn" id="m-interact-btn">UŻYJ [E]</button>
+            <button class="m-btn" id="m-sprint-btn">BIEG</button>
+            <button class="m-btn" id="m-journal-btn">AKTA</button>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         EKRAN 1: MENU GŁÓWNE
+         ====================================================================== -->
+    <div id="screen-menu" class="screen-overlay">
+        <h1 class="game-title">XANAXAR</h1>
+        <div class="game-subtitle">ODDZIAŁ OSTATNIEJ IGŁY</div>
+        <div class="menu-buttons">
+            <button class="btn" id="btn-new-game">NOWA GRA</button>
+            <button class="btn" id="btn-continue" disabled>KONTYNUUJ (CHECKPOINT)</button>
+            <button class="btn" id="btn-options">OPCJE</button>
+            <button class="btn" id="btn-howto">JAK GRAĆ</button>
+        </div>
+        <p style="margin-top: 28px; font-size: 12px; color: #576574;">
+            UWAGA: Gra zawiera migające światła, krzyki NFZ i strzykawki rozmiaru XL.
+        </p>
+    </div>
+
+    <!-- ======================================================================
+         EKRAN 2: INTRO FABULARNE
+         ====================================================================== -->
+    <div id="screen-intro" class="screen-overlay hidden">
+        <div class="modal-card">
+            <h2>KARTA PRZYJĘCIA PACJENTA #666</h2>
+            <p>
+                Wszystko zaczęło się niewinnie. Poszedłeś na rutynowe badania okresowe, a obudziłeś się przypięty pasami w <strong>Szpitalu Psychiatrycznym im. Arcymaga Xanaxara</strong>.
+            </p>
+            <p>
+                Budynek został opanowany przez demoniczny personel medyczny, który zamiast leczyć – wystawia faktury za czyściec i aplikuje zastrzyki wielkości parasolki.
+            </p>
+            <p>
+                Sam <strong>Wielki Xanaxar</strong> obserwuje korytarze przez kamery przemysłowe, popijając kawę z termosu i rzucając klątwy biurokratyczne.
+            </p>
+            <p style="color: #f1c40f;">
+                <strong>TWOJE ZADANIE:</strong> Odnajdź 5 fragmentów tajemniczego kodu na ścianach i w gabinetach, zdobądź klucz ordynatora, otwórz drzwi do Gabinetu Xanaxara i przetrwaj tę noc!
+            </p>
+            <div style="text-align: right; margin-top: 18px;">
+                <button class="btn" id="btn-start-play">ROZPOCZNIJ TERAPIĘ &gt;&gt;</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         EKRAN 3: OPCJE
+         ====================================================================== -->
+    <div id="screen-options" class="screen-overlay hidden">
+        <div class="modal-card">
+            <h2>USTAWIENIA SYSTEMOWE ODDZIAŁU</h2>
+            <div class="option-row">
+                <label for="opt-sens">Czułość rozglądania (Mysz / Dotyk):</label>
+                <input type="range" id="opt-sens" min="1" max="10" value="5">
+            </div>
+            <div class="option-row">
+                <label for="opt-vol">Głośność efektów i krzyków:</label>
+                <input type="range" id="opt-vol" min="0" max="100" value="70">
+            </div>
+            <div class="option-row">
+                <label for="opt-mobile">Wymuś sterowanie dotykowe (Mobile HUD):</label>
+                <input type="checkbox" id="opt-mobile" style="width: 20px; height: 20px;">
+            </div>
+            <div style="text-align: right;">
+                <button class="btn" id="btn-close-options">ZAPISZ I WRÓĆ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         EKRAN 4: JAK GRAĆ
+         ====================================================================== -->
+    <div id="screen-howto" class="screen-overlay hidden">
+        <div class="modal-card">
+            <h2>INSTRUKCJA PRZETRWANIA PACJENTA</h2>
+            <ul>
+                <li><strong>W, A, S, D</strong> – Poruszanie się po korytarzach.</li>
+                <li><strong>Mysz / Strzałki Lewo-Prawo</strong> – Rozglądanie się (kliknij w ekran gry, aby zablokować kursor).</li>
+                <li><strong>SHIFT</strong> – Sprint (zużywa kondycję i robi hałas przyciągający personel!).</li>
+                <li><strong>F</strong> – Włącz / wyłącz latarkę (oszczędzaj baterię, w ciemności rośnie poziom strachu!).</li>
+                <li><strong>E</strong> – Interakcja: otwieranie drzwi, podnoszenie przedmiotów, czytanie notatek, <strong>chowanie się w niebieskich szafkach</strong>.</li>
+                <li><strong>J</strong> – Dziennik znalezionych dokumentów i zebranych cyfr kodu.</li>
+                <li><strong>ESC</strong> – Pauza.</li>
+            </ul>
+            <h3 style="color: #ff9f9f; margin-bottom: 8px;">PERSONEL MEDYCZNY:</h3>
+            <ul>
+                <li><strong>Doktor Igłowicz:</strong> Patroluje korytarze. Biegaj tylko w ostateczności, bo usłyszy Twoje kroki. Schowaj się w szafce, zanim Cię zobaczy!</li>
+                <li><strong>Siostra Lucyferia:</strong> Porusza się z zawrotną prędkością tylko wtedy, gdy na nią NIE patrzysz. Wycofuj się tyłem!</li>
+                <li><strong>Ordynator Chaosu:</strong> Potężny strażnik strzegący dostępu do skrzydła Xanaxara.</li>
+            </ul>
+            <div style="text-align: right;">
+                <button class="btn" id="btn-close-howto">ZROZUMIAŁEM</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         EKRAN 5: DZIENNIK DOKUMENTÓW [J]
+         ====================================================================== -->
+    <div id="screen-journal" class="screen-overlay hidden">
+        <div class="modal-card">
+            <h2>DOKUMENTACJA MEDYCZNA I KOD DOSTĘPU</h2>
+            <p id="journal-code-summary" style="color: var(--toxic-green); font-weight: bold; font-size: 16px;">
+                ZEBRANE CYFRY KODU: _ _ _ _ _
+            </p>
+            <div id="journal-list">
+                <p style="color: #7f8c8d;">Brak zebranych dokumentów. Przeszukaj biurka i ściany oddziału.</p>
+            </div>
+            <div style="text-align: right; margin-top: 12px;">
+                <button class="btn" id="btn-close-journal">ZAMKNIJ DZIENNIK [J]</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         EKRAN 6: PAUZA
+         ====================================================================== -->
+    <div id="screen-pause" class="screen-overlay hidden">
+        <h2 class="game-title" style="font-size: 36px;">PAUZA W ZABIEGU</h2>
+        <div class="menu-buttons">
+            <button class="btn" id="btn-resume">WZNÓW GRĘ</button>
+            <button class="btn" id="btn-pause-journal">DZIENNIK DOKUMENTÓW</button>
+            <button class="btn" id="btn-restart">RESTART OD POCZĄTKU</button>
+            <button class="btn" id="btn-quit">WYJDŹ DO MENU</button>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         EKRAN 7: TERMINAL KODU DO GABINETU XANAXARA
+         ====================================================================== -->
+    <div id="screen-keypad" class="screen-overlay hidden">
+        <div class="modal-card" style="max-width: 360px; text-align: center;">
+            <h2>ZAMEK GABINETU XANAXARA</h2>
+            <p id="keypad-hint" style="font-size: 12px; color: #aaa;">Wprowadź 5-cyfrowy kod dostępu:</p>
+            <div id="code-display">-----</div>
+            <div class="keypad-grid">
+                <button class="key-btn" data-k="1">1</button>
+                <button class="key-btn" data-k="2">2</button>
+                <button class="key-btn" data-k="3">3</button>
+                <button class="key-btn" data-k="4">4</button>
+                <button class="key-btn" data-k="5">5</button>
+                <button class="key-btn" data-k="6">6</button>
+                <button class="key-btn" data-k="7">7</button>
+                <button class="key-btn" data-k="8">8</button>
+                <button class="key-btn" data-k="9">9</button>
+                <button class="key-btn" data-k="C" style="color:#e74c3c;">C</button>
+                <button class="key-btn" data-k="0">0</button>
+                <button class="key-btn" data-k="OK" style="color:#2ecc71;">OK</button>
+            </div>
+            <button class="btn" id="btn-close-keypad" style="width: 100%; margin-top: 8px;">ANULUJ</button>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         EKRAN 8: ŚMIERĆ LUB ZAKOŃCZENIE GRY
+         ====================================================================== -->
+    <div id="screen-end" class="screen-overlay hidden">
+        <div class="modal-card" style="text-align: center;">
+            <h2 id="end-title" style="font-size: 28px;">WYPIS Z ODDZIAŁU (W WORKU)</h2>
+            <p id="end-subtitle" style="color: #f1c40f; font-weight: bold;"></p>
+            <p id="end-desc" style="text-align: left; margin-top: 14px;"></p>
+            <div id="end-stats" style="background: #0a0c0e; padding: 10px; border-radius: 4px; margin: 14px 0; font-size: 13px; color: #95a5a6;"></div>
+            <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                <button class="btn" id="btn-end-checkpoint">WCZYTAJ CHECKPOINT</button>
+                <button class="btn" id="btn-end-restart">ZAGRAJ PONOWNIE</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * XANAXAR – ODDZIAŁ OSTATNIEJ IGŁY
+ * Kompletny silnik raycastingu FPP, AI przeciwników, Web Audio API oraz fabuła.
+ * ============================================================================
+ */
+
+(function() {
+    'use strict';
+
+    /* ========================================================================
+       1. MODUŁ AUDIO (WEB AUDIO API – ZERO ZEWNĘTRZNYCH PLIKÓW)
+       ======================================================================== */
+    class SoundEngine {
+        constructor() {
+            this.ctx = null;
+            this.masterGain = null;
+            this.volume = 0.7;
+            this.ambientOsc = null;
+            this.ambientGain = null;
+            this.heartbeatTimer = 0;
+        }
+
+        init() {
+            if (this.ctx) {
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+                return;
+            }
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = this.volume;
+            this.masterGain.connect(this.ctx.destination);
+            this.startAmbient();
+        }
+
+        setVolume(val) {
+            this.volume = val;
+            if (this.masterGain) {
+                this.masterGain.gain.value = this.volume;
+            }
+        }
+
+        startAmbient() {
+            if (!this.ctx || this.ambientOsc) return;
+            // Mroczny dron szpitalny (niskie częstotliwości)
+            this.ambientOsc = this.ctx.createOscillator();
+            const subOsc = this.ctx.createOscillator();
+            const filter = this.ctx.createBiquadFilter();
+            this.ambientGain = this.ctx.createGain();
+
+            this.ambientOsc.type = 'sawtooth';
+            this.ambientOsc.frequency.value = 46;
+            subOsc.type = 'sine';
+            subOsc.frequency.value = 32;
+
+            filter.type = 'lowpass';
+            filter.frequency.value = 110;
+
+            this.ambientGain.gain.value = 0.14;
+
+            this.ambientOsc.connect(filter);
+            subOsc.connect(filter);
+            filter.connect(this.ambientGain);
+            this.ambientGain.connect(this.masterGain);
+
+            this.ambientOsc.start();
+            subOsc.start();
+        }
+
+        playClick(pitch = 600) {
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(pitch, now);
+            osc.frequency.exponentialRampToValueAtTime(120, now + 0.06);
+            gain.gain.setValueAtTime(0.25, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.07);
+        }
+
+        playStep(isSprint = false) {
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(isSprint ? 110 : 85, now);
+            osc.frequency.exponentialRampToValueAtTime(30, now + 0.09);
+            gain.gain.setValueAtTime(isSprint ? 0.25 : 0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.1);
+        }
+
+        playDoorCreak() {
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(140, now);
+            osc.frequency.linearRampToValueAtTime(210, now + 0.25);
+            osc.frequency.linearRampToValueAtTime(95, now + 0.55);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.6);
+        }
+
+        playHeartbeat(fearLevel) {
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const vol = Math.min(0.45, (fearLevel / 100) * 0.45);
+            [0, 0.16].forEach((offset, idx) => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(idx === 0 ? 65 : 52, now + offset);
+                osc.frequency.exponentialRampToValueAtTime(25, now + offset + 0.12);
+                gain.gain.setValueAtTime(vol, now + offset);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.13);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now + offset);
+                osc.stop(now + offset + 0.14);
+            });
+        }
+
+        playJumpscare() {
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            // Dysponujący akord horroru
+            [110, 117, 233, 466, 932].forEach(freq => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(freq, now);
+                osc.frequency.linearRampToValueAtTime(freq * 0.7, now + 0.65);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.72);
+            });
+        }
+
+        playMemeSound() {
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const type = Math.floor(Math.random() * 3);
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            if (type === 0) {
+                // Klasyczny "Windows Error" chord
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.setValueAtTime(215, now + 0.12);
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.46);
+            } else if (type === 1) {
+                // Sad trombone
+                osc.type = 'sawtooth';
+                const notes = [293.66, 277.18, 261.63, 246.94];
+                notes.forEach((n, i) => {
+                    osc.frequency.setValueAtTime(n, now + i * 0.22);
+                });
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 1.0);
+            } else {
+                // Absurdalny gwizdek szpitalny
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.exponentialRampToValueAtTime(1400, now + 0.25);
+                osc.frequency.exponentialRampToValueAtTime(500, now + 0.5);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.55);
+            }
+        }
+
+        playPickup() {
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.setValueAtTime(780, now + 0.08);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.24);
+        }
+    }
+
+    const sound = new SoundEngine();
+
+    /* ========================================================================
+       2. GENERATOR PROCEDURALNYCH TEKSTUR I SPRITE'ÓW (64x64)
+       ======================================================================== */
+    const TEX_SIZE = 64;
+    const textures = {};
+    const sprites = {};
+
+    function createTexCanvas() {
+        const c = document.createElement('canvas');
+        c.width = TEX_SIZE;
+        c.height = TEX_SIZE;
+        return c;
+    }
+
+    function generateAssets() {
+        // 1: Brudne szpitalne kafelki
+        {
+            const c = createTexCanvas();
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#4a5352';
+            ctx.fillRect(0, 0, 64, 64);
+            for (let y = 0; y < 64; y += 16) {
+                for (let x = 0; x < 64; x += 16) {
+                    const shade = 65 + Math.floor(Math.random() * 18);
+                    ctx.fillStyle = `rgb(${shade}, ${shade + 8}, ${shade + 5})`;
+                    ctx.fillRect(x + 1, y + 1, 14, 14);
+                }
+            }
+            // Zacieki rdzy i brudu
+            ctx.fillStyle = 'rgba(40, 22, 15, 0.35)';
+            ctx.fillRect(10, 0, 6, 42);
+            ctx.fillRect(46, 18, 8, 46);
+            textures[1] = c;
+        }
+
+        // 2: Ściana z krwawym napisem "UCIEKAJ" / "NFZ"
+        {
+            const c = createTexCanvas();
+            const ctx = c.getContext('2d');
+            ctx.drawImage(textures[1], 0, 0);
+            ctx.fillStyle = '#7a0b0b';
+            ctx.font = 'bold 12px Courier New';
+            ctx.fillText('NIE MA', 8, 26);
+            ctx.fillText('WYJŚCIA', 5, 42);
+            // Krople krwi
+            ctx.fillRect(14, 43, 2, 14);
+            ctx.fillRect(38, 27, 2, 18);
+            textures[2] = c;
+        }
+
+        // 3: Szafka metalowa (do chowania się!)
+        {
+            const c = createTexCanvas();
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#1b3b52';
+            ctx.fillRect(0, 0, 64, 64);
+            ctx.strokeStyle = '#0d1e2b';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(4, 2, 26, 60);
+            ctx.strokeRect(34, 2, 26, 60);
+            // Wywietrzniki szafki
+            ctx.fillStyle = '#070f17';
+            for (let i = 0; i < 4; i++) {
+                ctx.fillRect(9, 10 + i * 4, 16, 2);
+                ctx.fillRect(39, 10 + i * 4, 16, 2);
+            }
+            // Klamki
+            ctx.fillStyle = '#95a5a6';
+            ctx.fillRect(24, 30, 3, 8);
+            ctx.fillRect(37, 30, 3, 8);
+            textures[3] = c;
+        }
+
+        // 4: Standardowe drzwi szpitalne
+        {
+            const c = createTexCanvas();
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#5c4028';
+            ctx.fillRect(0, 0, 64, 64);
+            ctx.strokeStyle = '#362314';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(2, 2, 60, 60);
+            // Szyba z kratą
+            ctx.fillStyle = '#182624';
+            ctx.fillRect(18, 10, 28, 20);
+            ctx.strokeStyle = '#7f8c8d';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(18, 10, 28, 20);
+            ctx.beginPath();
+            ctx.moveTo(27, 10); ctx.lineTo(27, 30);
+            ctx.moveTo(37, 10); ctx.lineTo(37, 30);
+            ctx.stroke();
+            // Klamka
+            ctx.fillStyle = '#d4ac0d';
+            ctx.fillRect(48, 36, 8, 4);
+            textures[4] = c;
+        }
+
+        // 5: Zamknięte drzwi pancerne do Gabinetu Xanaxara
+        {
+            const c = createTexCanvas();
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#2c1836';
+            ctx.fillRect(0, 0, 64, 64);
+            ctx.strokeStyle = '#8e44ad';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(3, 3, 58, 58);
+            ctx.fillStyle = '#f1c40f';
+            ctx.font = 'bold 10px Courier New';
+            ctx.fillText('XANAXAR', 10, 22);
+            ctx.fillStyle = '#c0392b';
+            ctx.fillRect(24, 30, 16, 14);
+            textures[5] = c;
+        }
+
+        // 6: Monitor przemysłowy Xanaxara na ścianie
+        {
+            const c = createTexCanvas();
+            const ctx = c.getContext('2d');
+            ctx.drawImage(textures[1], 0, 0);
+            ctx.fillStyle = '#111';
+            ctx.fillRect(12, 12, 40, 32);
+            ctx.fillStyle = '#5b2c6f';
+            ctx.fillRect(15, 15, 34, 26);
+            // Oko maga na ekranie
+            ctx.fillStyle = '#f1c40f';
+            ctx.beginPath();
+            ctx.arc(32, 28, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#000';
+            ctx.fillRect(31, 23, 2, 10);
+            textures[6] = c;
+        }
+
+        // 7: Drzwi Wyjściowe ze szpitala
+        {
+            const c = createTexCanvas();
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#194d33';
+            ctx.fillRect(0, 0, 64, 64);
+            ctx.fillStyle = '#2ecc71';
+            ctx.fillRect(16, 6, 32, 12);
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 10px Courier New';
+            ctx.fillText('WYJŚCIE', 17, 15);
+            ctx.strokeStyle = '#0e2e1e';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(4, 22, 56, 40);
+            textures[7] = c;
+        }
+
+        // 8: Fałszywa ściana (Easter Egg - subtelnie pęknięte kafelki)
+        {
+            const c = createTexCanvas();
+            const ctx = c.getContext('2d');
+            ctx.drawImage(textures[1], 0, 0);
+            ctx.strokeStyle = '#1c1111';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(32, 8); ctx.lineTo(26, 28); ctx.lineTo(36, 45); ctx.lineTo(29, 60);
+            ctx.stroke();
+            textures[8] = c;
+        }
+
+        // --- SPRITE'Y OBIEKTÓW I PRZECIWNIKÓW ---
+        // Sprite: Doktor Igłowicz
+        {
+            const c = createTexCanvas();
+            const ctx = c.getContext('2d');
+            // Biały kitel
+            ctx.fillStyle = '#d5dbdb';
+            ctx.fillRect(20, 22, 24, 38);
+            // Plamy krwi na kitlu
+            ctx.fillStyle = '#922b21';
+            ctx.fillRect(24, 34, 7, 9);
+            ctx.fillRect(35, 45, 5, 8);
+            // Demoniczna głowa i rogi
+            ctx.fillStyle = '#c0392b';
+            ctx.beginPath();
+            ctx.arc(32, 15, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#111';
+            ctx.fillRect(23, 5, 3, 6);
+            ctx.fillRect(38, 5, 3, 6);
+            // Świecące oczy
+            ctx.fillStyle = '#f1c40f';
+            ctx.fillRect(28, 13, 3, 3);
+            ctx.fillRect(34, 13, 3, 3);
+            // Ogromna strzykawka!
+            ctx.fillStyle = '#aed6f1';
+            ctx.fillRect(42, 24, 6, 20);
+            ctx.fillStyle = '#2ecc71';
+            ctx.fillRect(43, 28, 4, 14);
+            ctx.fillStyle = '#ecf0f1';
+            ctx.fillRect(44, 12, 2, 12); // Igła
+            sprites.iglowicz = c;
+        }
+
+        // Sprite: Siostra Lucyferia
+        {
+            const c = createTexCanvas();
+            const ctx = c.getContext('2d');
+            // Czarno-krwawy strój pielęgniarki
+            ctx.fillStyle = '#1c1c1c';
+            ctx.beginPath();
+            ctx.moveTo(32, 20);
+            ctx.lineTo(16, 62);
+            ctx.lineTo(48, 62);
+            ctx.closePath();
+            ctx.fill();
+            // Czepek z odwróconym krzyżem
+            ctx.fillStyle = '#ecf0f1';
+            ctx.fillRect(24, 5, 16, 7);
+            ctx.fillStyle = '#c0392b';
+            ctx.fillRect(31, 6, 2, 5);
+            ctx.fillRect(29, 9, 6, 2);
+            // Blada twarz i czarny uśmiech
+            ctx.fillStyle = '#d7bde2';
+            ctx.beginPath();
+            ctx.arc(32, 16, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#000';
+            ctx.fillRect(28, 14, 3, 3);
+            ctx.fillRect(34, 14, 3, 3);
+            ctx.fillRect(28, 19, 9, 2);
+            sprites.lucyferia = c;
+        }
+
+        // Sprite: Ordynator Chaosu
+        {
+            const c = createTexCanvas();
+            const ctx = c.getContext('2d');
+            // Potężna sylwetka
+            ctx.fillStyle = '#2c3e50';
+            ctx.fillRect(14, 18, 36, 44);
+            ctx.fillStyle = '#922b21';
+            ctx.fillRect(28, 22, 8, 36);
+            // Płonąca czaszka
+            ctx.fillStyle = '#e67e22';
+            ctx.beginPath();
+            ctx.arc(32, 12, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(27, 10, 4, 4);
+            ctx.fillRect(34, 10, 4, 4);
+            // Wielki segregator NFZ jako broń
+            ctx.fillStyle = '#f1c40f';
+            ctx.fillRect(8, 28, 10, 16);
+            sprites.ordynator = c;
+        }
+
+        // Sprite: Mag Xanaxar (Boss)
+        {
+            const c = createTexCanvas();
+            const ctx = c.getContext('2d');
+            // Szata maga
+            ctx.fillStyle = '#4a235a';
+            ctx.beginPath();
+            ctx.moveTo(32, 16);
+            ctx.lineTo(12, 62);
+            ctx.lineTo(52, 62);
+            ctx.closePath();
+            ctx.fill();
+            // Szpiczasty kapelusz ze stetoskopem
+            ctx.fillStyle = '#1b0a22';
+            ctx.beginPath();
+            ctx.moveTo(32, 0);
+            ctx.lineTo(18, 16);
+            ctx.lineTo(46, 16);
+            ctx.closePath();
+            ctx.fill();
+            // Świecąca aura
+            ctx.fillStyle = '#f1c40f';
+            ctx.beginPath();
+            ctx.arc(32, 20, 7, 0, Math.PI * 2);
+            ctx.fill();
+            // Kostur z tabletką
+            ctx.fillStyle = '#bdc3c7';
+            ctx.fillRect(48, 10, 3, 50);
+            ctx.fillStyle = '#2ecc71';
+            ctx.beginPath();
+            ctx.arc(49, 10, 6, 0, Math.PI * 2);
+            ctx.fill();
+            sprites.xanaxar = c;
+        }
+
+        // Przedmioty i rekwizyty
+        {
+            // Apteczka
+            const med = createTexCanvas();
+            const mctx = med.getContext('2d');
+            mctx.fillStyle = '#ecf0f1';
+            mctx.fillRect(20, 38, 24, 18);
+            mctx.fillStyle = '#e74c3c';
+            mctx.fillRect(30, 41, 4, 12);
+            mctx.fillRect(26, 45, 12, 4);
+            sprites.medkit = med;
+
+            // Bateria
+            const bat = createTexCanvas();
+            const bctx = bat.getContext('2d');
+            bctx.fillStyle = '#f1c40f';
+            bctx.fillRect(25, 40, 14, 18);
+            bctx.fillStyle = '#34495e';
+            bctx.fillRect(25, 46, 14, 12);
+            bctx.fillStyle = '#bdc3c7';
+            bctx.fillRect(29, 37, 6, 3);
+            sprites.battery = bat;
+
+            // Fragment kodu (świecąca kartka)
+            const code = createTexCanvas();
+            const cctx = code.getContext('2d');
+            cctx.fillStyle = '#2ecc71';
+            cctx.fillRect(22, 34, 20, 22);
+            cctx.fillStyle = '#0b3b1e';
+            cctx.font = 'bold 12px Courier New';
+            cctx.fillText('KOD', 23, 48);
+            sprites.code = code;
+
+            // Klucz do gabinetu
+            const key = createTexCanvas();
+            const kctx = key.getContext('2d');
+            kctx.fillStyle = '#f39c12';
+            kctx.beginPath();
+            kctx.arc(32, 40, 6, 0, Math.PI * 2);
+            kctx.fill();
+            kctx.fillRect(30, 45, 4, 13);
+            kctx.fillRect(34, 52, 5, 3);
+            sprites.key = key;
+
+            // Dokument fabularny
+            const doc = createTexCanvas();
+            const dctx = doc.getContext('2d');
+            dctx.fillStyle = '#d2b4de';
+            dctx.fillRect(21, 36, 22, 20);
+            dctx.fillStyle = '#4a235a';
+            dctx.fillRect(24, 40, 16, 2);
+            dctx.fillRect(24, 45, 16, 2);
+            dctx.fillRect(24, 50, 10, 2);
+            sprites.doc = doc;
+
+            // Rekwizyt: Łóżko szpitalne / Wózek
+            const bed = createTexCanvas();
+            const bdctx = bed.getContext('2d');
+            bdctx.fillStyle = '#7f8c8d';
+            bdctx.fillRect(10, 42, 44, 18);
+            bdctx.fillStyle = '#bdc3c7';
+            bdctx.fillRect(12, 38, 40, 6);
+            bdctx.fillStyle = '#922b21';
+            bdctx.fillRect(22, 38, 14, 5);
+            sprites.bed = bed;
+
+            // Kula energii Xanaxara
+            const orb = createTexCanvas();
+            const octx = orb.getContext('2d');
+            octx.fillStyle = '#9b59b6';
+            octx.beginPath();
+            octx.arc(32, 32, 12, 0, Math.PI * 2);
+            octx.fill();
+            octx.fillStyle = '#f1c40f';
+            octx.beginPath();
+            octx.arc(32, 32, 6, 0, Math.PI * 2);
+            octx.fill();
+            sprites.orb = orb;
+
+            // Relikt: Złota Pieczątka NFZ (do pokonania Xanaxara lub sekretu)
+            const stamp = createTexCanvas();
+            const sctx = stamp.getContext('2d');
+            sctx.fillStyle = '#e74c3c';
+            sctx.fillRect(24, 34, 16, 12);
+            sctx.fillStyle = '#f1c40f';
+            sctx.fillRect(20, 46, 24, 8);
+            sprites.stamp = stamp;
+        }
+    }
+
+    /* ========================================================================
+       3. DANE ŚWIATA, MAPA SZPITALA I DOKUMENTY FABULARNE
+       ======================================================================== */
+    // Legenda mapy (24x24):
+    // 0: puste korytarze
+    // 1: ściana kafelki
+    // 2: ściana krwawy napis
+    // 3: szafka (można wejść/schować się naciskając E)
+    // 4: zwykłe drzwi (otwierane E)
+    // 5: drzwi pancerne do Gabinetu Xanaxara (wymaga 5 cyfr kodu + Klucza)
+    // 6: monitor Xanaxara na ścianie
+    // 7: główne drzwi wyjściowe (wymaga pokonania Xanaxara)
+    // 8: fałszywa ściana (sekretne przejście po interakcji E)
+    const BASE_MAP = [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,0,0,0,1,0,0,0,0,6,1,0,0,0,0,0,1,0,0,0,0,0,0,1],
+        [1,0,0,0,4,0,0,0,0,0,1,0,0,0,0,0,4,0,0,0,0,0,0,1],
+        [1,0,0,0,1,0,0,1,1,0,1,0,1,1,1,0,1,0,0,1,1,3,1,1],
+        [1,1,4,1,1,0,0,1,0,0,0,0,0,0,1,0,1,0,0,1,0,0,0,1],
+        [1,0,0,0,0,0,0,1,0,3,1,0,0,0,1,0,0,0,0,1,0,0,0,1],
+        [1,0,0,0,0,0,0,4,0,0,1,0,0,0,4,0,0,0,0,4,0,0,0,1],
+        [1,3,1,1,0,0,0,1,0,0,1,1,2,1,1,0,0,1,1,1,0,0,0,1],
+        [1,0,0,1,0,0,0,1,1,1,1,0,0,0,0,0,0,1,0,0,0,0,0,1],
+        [1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1],
+        [1,0,0,4,0,0,1,1,4,1,1,0,0,1,1,4,1,1,0,0,1,1,1,1],
+        [1,0,0,1,0,0,1,0,0,0,1,0,0,1,0,0,0,0,0,0,8,0,0,1],
+        [1,6,0,1,0,0,1,0,0,0,1,0,0,1,0,0,0,0,0,0,1,0,0,1],
+        [1,1,1,1,0,0,1,0,3,0,1,0,0,1,1,1,1,0,0,0,1,1,1,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,1],
+        [1,0,1,1,1,4,1,1,0,0,1,1,5,1,1,0,1,0,0,1,1,3,1,1],
+        [1,0,1,0,0,0,0,1,0,0,1,0,0,0,1,0,1,0,0,1,0,0,0,1],
+        [1,0,1,0,0,0,0,1,0,0,1,0,0,0,1,0,0,0,0,1,0,0,0,1],
+        [1,0,4,0,0,0,0,4,0,0,1,0,0,0,1,0,0,0,0,4,0,0,0,1],
+        [1,0,1,0,0,0,0,1,0,0,1,0,0,0,1,0,0,1,1,1,0,0,0,1],
+        [1,3,1,1,2,1,1,1,0,0,1,0,0,0,1,0,0,1,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,7,1,1,1,1,1,1,1,1,1,1,1]
+    ];
+
+    const DOCUMENTS_DATA = [
+        {
+            id: 0,
+            title: "Faktura VAT nr 666/PIEKŁO",
+            text: "Nabywca: Ty. Usługa: Kastracja astralna i pobyt na oddziale zamkniętym (1 noc). Kwota do zapłaty: 420 000 PLN lub 3 litry ektoplazmy. Termin płatności minął wczoraj."
+        },
+        {
+            id: 1,
+            title: "Notatka Doktora Igłowicza",
+            text: "Pacjenci skarżą się, że moje strzykawki są za duże. Bzdura! To standardowy kaliber przeciwlotniczy. Jeżeli ktoś biega po korytarzu, natychmiast aplikuję podwójną dawkę."
+        },
+        {
+            id: 2,
+            title: "Pamiętnik Siostry Lucyferii",
+            text: "Uwielbiam, gdy odwracają wzrok. Wtedy mogę podbiec i wręczyć im ulotkę o profilaktyce hemoroidów. Kiedy na mnie patrzą, udaję posąg z gipsu. Działa za każdym razem."
+        },
+        {
+            id: 3,
+            title: "Okólnik Ordynatora Chaosu",
+            text: "Zgodnie z paragrafem 13 ustęp 4 regulaminu czyśćca, każdy pacjent przebywający w korytarzu bez ważnego skierowania podlega natychmiastowej egzorcyzmizacji."
+        },
+        {
+            id: 4,
+            title: "Tajny Przepis Maga Xanaxara",
+            text: "Aby utrzymać portal do NFZ-u, potrzebuję 5 cyfr zaklęcia oraz mojej Złotej Pieczątki. Gdyby ktoś rzucił we mnie Złotą Pieczątką w gabinecie, moja bariera pęknie!"
+        },
+        {
+            id: 5,
+            title: "Akt Własności Oddziału (EASTER EGG)",
+            text: "Znalazłeś ukryty pokój za pękniętą ścianą! Dokument ten stanowi, że ten kto go podpisze, automatycznie zostaje nowym Ordynatorem tego cyrku."
+        }
+    ];
+
+    const MEME_MESSAGES = [
+        "Twoja karta pacjenta została odrzucona przez piekło.",
+        "Doktor Igłowicz zaakceptował zaproszenie do pościgu.",
+        "Sanity.exe przestał odpowiadać.",
+        "Xanaxar obserwuje twoje poczynania przez kamerę #4.",
+        "Gratulacje! Znalazłeś fakturę za pobyt w czyśćcu.",
+        "Personel jest już w drodze. Nie ma pośpiechu.",
+        "Twoje szanse na przeżycie zostały zaktualizowane do wersji demo.",
+        "System NFZ: Twój termin wizyty przypada na rok 2099.",
+        "Bateria w latarce spada szybciej niż Twoje chęci do życia.",
+        "Wskazówka: Szafki są odporne na magię oraz biurokrację."
+    ];
+
+    const DEATH_COMMENTS = [
+        "Zostałeś wyleczony ze wszystkich dolegliwości. Na zawsze.",
+        "Doktor Igłowicz wystawił Ci zwolnienie L4 na wieczność.",
+        "Twoje ubezpieczenie nie obejmowało demonicznej anestezjologii.",
+        "Przegrałeś z polską służbą zdrowia. Klasyka.",
+        "Xanaxar dodał Cię do listy stałych pacjentów."
+    ];
+
+    /* ========================================================================
+       4. STAN GRY I LOGIKA ROZGRYWKI
+       ======================================================================== */
+    const canvas = document.getElementById('view');
+    const ctx = canvas.getContext('2d');
+    const miniCanvas = document.getElementById('minimap');
+    const miniCtx = miniCanvas.getContext('2d');
+
+    let state = {
+        running: false,
+        paused: false,
+        inLocker: false,
+        lockerExitPos: null,
+        bossFight: false,
+        bossHp: 100,
+        secretCode: "42069", // Generowany losowo przy nowej grze
+        enteredCode: "",
+        map: [],
+        explored: [],
+        player: {
+            x: 2.5,
+            y: 2.5,
+            dirX: 1,
+            dirY: 0,
+            planeX: 0,
+            planeY: 0.66,
+            hp: 100,
+            fear: 10,
+            battery: 100,
+            stamina: 100,
+            flashlight: true,
+            hasKey: false,
+            hasStamp: false,
+            codesFound: [], // { digit, index }
+            docsFound: [],
+            stepDist: 0,
+            bobPhase: 0
+        },
+        enemies: [],
+        items: [],
+        projectiles: [],
+        stats: {
+            timeSurvived: 0,
+            lockersUsed: 0
+        },
+        options: {
+            sensitivity: 5,
+            volume: 0.7,
+            forceMobile: false
+        }
+    };
+
+    const keys = {};
+    let lastTime = 0;
+    let memeTimer = 8;
+    let subtitleTimer = 0;
+    let damageFlashTimer = 0;
+    let flickerLight = 1.0;
+    let zBuffer = [];
+
+    /* ========================================================================
+       5. INICJALIZACJA NOWEJ GRY I CHECKPOINTY (LOCALSTORAGE)
+       ======================================================================== */
+    function generateSecretCode() {
+        let code = "";
+        for (let i = 0; i < 5; i++) {
+            code += Math.floor(Math.random() * 10).toString();
+        }
+        return code;
+    }
+
+    function initNewGame() {
+        const code = generateSecretCode();
+        state.running = true;
+        state.paused = false;
+        state.inLocker = false;
+        state.lockerExitPos = null;
+        state.bossFight = false;
+        state.bossHp = 100;
+        state.secretCode = code;
+        state.enteredCode = "";
+        state.map = BASE_MAP.map(row => [...row]);
+        state.explored = Array.from({ length: 24 }, () => Array(24).fill(false));
+
+        state.player = {
+            x: 2.5,
+            y: 2.5,
+            dirX: 1,
+            dirY: 0,
+            planeX: 0,
+            planeY: 0.66,
+            hp: 100,
+            fear: 10,
+            battery: 100,
+            stamina: 100,
+            flashlight: true,
+            hasKey: false,
+            hasStamp: false,
+            codesFound: [],
+            docsFound: [],
+            stepDist: 0,
+            bobPhase: 0
+        };
+
+        state.stats = { timeSurvived: 0, lockersUsed: 0 };
+        state.projectiles = [];
+
+        // Rozmieszczenie przedmiotów, 5 fragmentów kodu, dokumentów i rekwizytów
+        state.items = [
+            // 5 fragmentów kodu
+            { x: 8.5, y: 1.5, type: 'code', digit: code[0], idx: 0, collected: false },
+            { x: 22.5, y: 4.5, type: 'code', digit: code[1], idx: 1, collected: false },
+            { x: 1.5, y: 12.5, type: 'code', digit: code[2], idx: 2, collected: false },
+            { x: 8.5, y: 13.5, type: 'code', digit: code[3], idx: 3, collected: false },
+            { x: 22.5, y: 22.5, type: 'code', digit: code[4], idx: 4, collected: false },
+
+            // Klucz do gabinetu
+            { x: 22.5, y: 17.5, type: 'key', collected: false },
+
+            // Złota pieczątka NFZ (broń na Xanaxara!)
+            { x: 4.5, y: 20.5, type: 'stamp', collected: false },
+
+            // 6 Dokumentów fabularnych (w tym 1 w sekretnym pokoju za ścianą [20,11])
+            { x: 6.5, y: 2.5, type: 'doc', docId: 0, collected: false },
+            { x: 14.5, y: 2.5, type: 'doc', docId: 1, collected: false },
+            { x: 2.5, y: 9.5, type: 'doc', docId: 2, collected: false },
+            { x: 18.5, y: 12.5, type: 'doc', docId: 3, collected: false },
+            { x: 6.5, y: 18.5, type: 'doc', docId: 4, collected: false },
+            { x: 22.5, y: 11.5, type: 'doc', docId: 5, collected: false },
+
+            // Apteczki i baterie
+            { x: 9.5, y: 5.5, type: 'medkit', collected: false },
+            { x: 15.5, y: 9.5, type: 'battery', collected: false },
+            { x: 3.5, y: 15.5, type: 'battery', collected: false },
+            { x: 17.5, y: 18.5, type: 'medkit', collected: false },
+            { x: 9.5, y: 22.5, type: 'battery', collected: false },
+
+            // Rekwizyty szpitalne (łóżka / wózki)
+            { x: 3.5, y: 1.5, type: 'bed', collected: false },
+            { x: 13.5, y: 4.5, type: 'bed', collected: false },
+            { x: 5.5, y: 17.5, type: 'bed', collected: false },
+            { x: 21.5, y: 7.5, type: 'bed', collected: false }
+        ];
+
+        // Przeciwnicy
+        state.enemies = [
+            {
+                id: 'iglowicz',
+                name: 'Doktor Igłowicz',
+                type: 'iglowicz',
+                x: 11.5,
+                y: 8.5,
+                speed: 2.3,
+                chaseSpeed: 3.55,
+                state: 'patrol',
+                dirX: 1,
+                dirY: 0,
+                patrolTimer: 2,
+                attackCooldown: 0,
+                quote: "Proszę się nie ruszać, to tylko kontrola!"
+            },
+            {
+                id: 'lucyferia',
+                name: 'Siostra Lucyferia',
+                type: 'lucyferia',
+                x: 18.5,
+                y: 5.5,
+                speed: 5.2, // Bardzo szybka, gdy gracz nie patrzy!
+                state: 'stalk',
+                attackCooldown: 0,
+                quote: "Zastrzyk motywacyjny już czeka!"
+            },
+            {
+                id: 'ordynator',
+                name: 'Ordynator Chaosu',
+                type: 'ordynator',
+                x: 12.5,
+                y: 14.5,
+                speed: 1.8,
+                chaseSpeed: 2.9,
+                state: 'patrol',
+                dirX: -1,
+                dirY: 0,
+                patrolTimer: 3,
+                attackCooldown: 0,
+                quote: "Brak skierowania! Przystępuję do eksmisji duszy!"
+            }
+        ];
+
+        saveCheckpoint("Rozpoczęto zmianę na oddziale.");
+        updateHUD();
+    }
+
+    function saveCheckpoint(reason = "") {
+        try {
+            const snapshot = JSON.stringify({
+                secretCode: state.secretCode,
+                map: state.map,
+                explored: state.explored,
+                player: state.player,
+                enemies: state.enemies,
+                items: state.items,
+                stats: state.stats
+            });
+            localStorage.setItem('xanaxar_save_v1', snapshot);
+            document.getElementById('btn-continue').disabled = false;
+            if (reason) showMemeTicker("CHECKPOINT: " + reason);
+        } catch (e) {
+            console.warn("Błąd zapisu LocalStorage", e);
+        }
+    }
+
+    function loadCheckpoint() {
+        try {
+            const raw = localStorage.getItem('xanaxar_save_v1');
+            if (!raw) return false;
+            const data = JSON.parse(raw);
+            state.secretCode = data.secretCode;
+            state.map = data.map;
+            state.explored = data.explored;
+            state.player = data.player;
+            state.enemies = data.enemies;
+            state.items = data.items;
+            state.stats = data.stats || { timeSurvived: 0, lockersUsed: 0 };
+            state.running = true;
+            state.paused = false;
+            state.inLocker = false;
+            state.bossFight = false;
+            state.projectiles = [];
+            document.getElementById('locker-overlay').style.display = 'none';
+            document.getElementById('boss-hud').style.display = 'none';
+            updateHUD();
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    /* ========================================================================
+       6. KOMUNIKATY MEMOWE, DIALOGI I DZIENNIK
+       ======================================================================== */
+    let memeHideTimeout = null;
+    function showMemeTicker(text) {
+        const el = document.getElementById('meme-ticker');
+        el.textContent = text;
+        el.style.opacity = '1';
+        clearTimeout(memeHideTimeout);
+        memeHideTimeout = setTimeout(() => {
+            el.style.opacity = '0';
+        }, 4200);
+    }
+
+    function showEnemySubtitle(name, text) {
+        const el = document.getElementById('enemy-subtitle');
+        el.textContent = `${name.toUpperCase()}: „${text}”`;
+        el.style.display = 'block';
+        subtitleTimer = 3.5;
+    }
+
+    function renderJournal() {
+        const summary = document.getElementById('journal-code-summary');
+        let displayArr = ['_', '_', '_', '_', '_'];
+        state.player.codesFound.forEach(c => {
+            displayArr[c.idx] = c.digit;
+        });
+        summary.textContent = `ZEBRANE CYFRY KODU DO GABINETU: ${displayArr.join(' ')}`;
+
+        const list = document.getElementById('journal-list');
+        if (state.player.docsFound.length === 0) {
+            list.innerHTML = `<p style="color: #7f8c8d;">Brak zebranych dokumentów. Przeszukaj korytarze i gabinety.</p>`;
+            return;
+        }
+
+        list.innerHTML = state.player.docsFound.map(id => {
+            const doc = DOCUMENTS_DATA.find(d => d.id === id);
+            return `
+                <div class="doc-item">
+                    <h3>${doc.title}</h3>
+                    <p>${doc.text}</p>
+                </div>
+            `;
+        }).join('');
+    }
+
+    /* ========================================================================
+       7. RUCH GRACZA, KOLIZJE I INTERAKCJE
+       ======================================================================== */
+    function isWalkable(x, y, isEnemy = false) {
+        const mx = Math.floor(x);
+        const my = Math.floor(y);
+        if (mx < 0 || my < 0 || mx >= 24 || my >= 24) return false;
+        const tile = state.map[my][mx];
+        return tile === 0;
+    }
+
+    function rotatePlayer(angle) {
+        const p = state.player;
+        const oldDirX = p.dirX;
+        p.dirX = p.dirX * Math.cos(angle) - p.dirY * Math.sin(angle);
+        p.dirY = oldDirX * Math.sin(angle) + p.dirY * Math.cos(angle);
+        const oldPlaneX = p.planeX;
+        p.planeX = p.planeX * Math.cos(angle) - p.planeY * Math.sin(angle);
+        p.planeY = oldPlaneX * Math.sin(angle) + p.planeY * Math.cos(angle);
+    }
+
+    function getLookTarget() {
+        const p = state.player;
+        for (let d = 0.6; d <= 1.6; d += 0.2) {
+            const tx = Math.floor(p.x + p.dirX * d);
+            const ty = Math.floor(p.y + p.dirY * d);
+            if (tx >= 0 && ty >= 0 && tx < 24 && ty < 24) {
+                const tile = state.map[ty][tx];
+                if (tile > 0) return { tile, x: tx, y: ty };
+            }
+        }
+        return null;
+    }
+
+    function handleInteract() {
+        if (!state.running || state.paused) return;
+
+        // Jeśli jesteśmy w szafce -> wyjdź z szafki
+        if (state.inLocker) {
+            state.inLocker = false;
+            if (state.lockerExitPos) {
+                state.player.x = state.lockerExitPos.x;
+                state.player.y = state.lockerExitPos.y;
+            }
+            document.getElementById('locker-overlay').style.display = 'none';
+            sound.playDoorCreak();
+            showMemeTicker("Wyszedłeś z szafki. Zapach naftaliny dodaje otuchy.");
+            return;
+        }
+
+        // Walka z bossem Xanaxarem: rzut Złotą Pieczątką NFZ lub klątwa
+        if (state.bossFight) {
+            const boss = state.enemies.find(e => e.type === 'xanaxar');
+            if (boss) {
+                const dist = Math.hypot(boss.x - state.player.x, boss.y - state.player.y);
+                if (dist < 4.5) {
+                    const dmg = state.player.hasStamp ? 35 : 15;
+                    state.bossHp = Math.max(0, state.bossHp - dmg);
+                    sound.playClick(900);
+                    showMemeTicker(state.player.hasStamp
+                        ? "UDERZENIE ZŁOTĄ PIECZĄTKĄ NFZ! Krytyczne obrażenia biurokratyczne!"
+                        : "Rzuciłeś w Xanaxara plikiem recept! Zadano 15 obrażeń.");
+                    if (state.bossHp <= 0) {
+                        defeatXanaxar();
+                    }
+                    return;
+                }
+            }
+        }
+
+        const target = getLookTarget();
+        if (!target) return;
+
+        // 4: Zwykłe drzwi
+        if (target.tile === 4) {
+            state.map[target.y][target.x] = 0;
+            sound.playDoorCreak();
+        }
+        // 3: Szafka do chowania się
+        else if (target.tile === 3) {
+            state.inLocker = true;
+            state.lockerExitPos = { x: state.player.x, y: state.player.y };
+            state.stats.lockersUsed++;
+            document.getElementById('locker-overlay').style.display = 'block';
+            sound.playDoorCreak();
+            showMemeTicker("Ukryłeś się w szafce. Wstrzymaj oddech...");
+        }
+        // 6: Monitor Xanaxara
+        else if (target.tile === 6) {
+            sound.playMemeSound();
+            showEnemySubtitle("Xanaxar (Monitor)", "Widzę Cię! I widzę też, że nie zapłaciłeś składki zdrowotnej!");
+            state.player.fear = Math.min(100, state.player.fear + 8);
+        }
+        // 8: Fałszywa ściana (Sekretne przejście!)
+        else if (target.tile === 8) {
+            state.map[target.y][target.x] = 0;
+            sound.playDoorCreak();
+            sound.playPickup();
+            showMemeTicker("ODKRYTO SEKRETNE PRZEJŚCIE ZA PĘKNIĘTĄ ŚCIANĄ!");
+        }
+        // 5: Drzwi do Gabinetu Xanaxara
+        else if (target.tile === 5) {
+            if (!state.player.hasKey) {
+                sound.playClick(200);
+                showMemeTicker("Drzwi zamknięte na klucz Ordynatora! Znajdź klucz w skrzydle wschodnim.");
+                return;
+            }
+            // Otwórz terminal kodu
+            state.enteredCode = "";
+            document.getElementById('code-display').textContent = "-----";
+            document.getElementById('screen-keypad').classList.remove('hidden');
+            if (document.pointerLockElement) document.exitPointerLock();
+        }
+        // 7: Wyjście ze szpitala
+        else if (target.tile === 7) {
+            if (state.bossHp > 0) {
+                sound.playClick(180);
+                showMemeTicker("Bariera magiczna Xanaxara blokuje wyjście! Pokonaj go w jego gabinecie!");
+            } else {
+                triggerEnding();
+            }
+        }
+    }
+
+    function startBossFight() {
+        state.bossFight = true;
+        state.bossHp = 100;
+        document.getElementById('boss-hud').style.display = 'block';
+        sound.playJumpscare();
+        showEnemySubtitle("Wielki Xanaxar", "Nareszcie! Czas na ostateczną kolonoskopię astralną!");
+        showMemeTicker("WALKA Z BOSSEM: Podchodź i naciskaj [E], aby kontratakować dokumentacją!");
+
+        // Dodaj Xanaxara w jego gabinecie
+        state.enemies.push({
+            id: 'xanaxar',
+            name: 'Wielki Xanaxar',
+            type: 'xanaxar',
+            x: 12.5,
+            y: 20.5,
+            speed: 2.1,
+            state: 'boss',
+            attackCooldown: 2.0,
+            castTimer: 2.5,
+            quote: "Moc NFZ-u jest ze mną!"
+        });
+    }
+
+    function defeatXanaxar() {
+        state.bossFight = false;
+        document.getElementById('boss-hud').style.display = 'none';
+        state.enemies = state.enemies.filter(e => e.type !== 'xanaxar');
+        sound.playMemeSound();
+        showEnemySubtitle("Wielki Xanaxar", "Niemożliwe... Moja pieczątka... Mój kontrakt z piekłem...");
+        showMemeTicker("XANAXAR POKONANY! Biegnij do zielonych drzwi WYJŚCIA na samym południu!");
+        saveCheckpoint("Pokonano Arcymaga Xanaxara!");
+    }
+
+    function triggerEnding() {
+        state.running = false;
+        if (document.pointerLockElement) document.exitPointerLock();
+        document.getElementById('hud').style.display = 'none';
+        document.getElementById('mobile-controls').style.display = 'none';
+
+        const endScreen = document.getElementById('screen-end');
+        const title = document.getElementById('end-title');
+        const sub = document.getElementById('end-subtitle');
+        const desc = document.getElementById('end-desc');
+        const statsEl = document.getElementById('end-stats');
+        document.getElementById('btn-end-checkpoint').classList.add('hidden');
+
+        // 3 alternatywne zakończenia!
+        if (state.player.docsFound.includes(5)) {
+            // ZAKOŃCZENIE 3: SEKRETNE - NOWY ORDYNATOR
+            title.textContent = "ZAKOŃCZENIE SEKRETNE: NOWY ORDYNATOR";
+            title.style.color = "#f1c40f";
+            sub.textContent = "„Jeśli nie możesz ich pokonać, przejmij ich etaty.”";
+            desc.textContent = "Zamiast uciekać ze szpitala, podpisałeś Akt Własności Oddziału znaleziony za fałszywą ścianą. Doktor Igłowicz i Siostra Lucyferia natychmiast złożyli Ci hołd. Od dziś to Ty ustalasz kolejki do specjalistów na rok 2137!";
+        } else if (state.player.docsFound.length >= 5) {
+            // ZAKOŃCZENIE 2: BIUROKRATYCZNE / NFZ
+            title.textContent = "ZAKOŃCZENIE II: ZWYCIĘSTWO BIUROKRACJI";
+            title.style.color = "#9b59b6";
+            sub.textContent = "„Każdy demon ugnie się przed poprawnie wypełnionym drukiem ZUS ZLA.”";
+            desc.textContent = "Wyszedłeś ze szpitala z kompletem faktur, wypisów i zaświadczeń. Na progu czekała kontrola skarbowa, która natychmiast zamknęła wymiar Xanaxara za brak kasy fiskalnej. Jesteś wolny, choć do spłaty zostało Ci 420 000 zł.";
+        } else {
+            // ZAKOŃCZENIE 1: KLASYCZNA UCIECZKA
+            title.textContent = "ZAKOŃCZENIE I: NOCNY BIEG WOLNOŚCI";
+            title.style.color = "#2ecc71";
+            sub.textContent = "„Udało Ci się uciec z Oddziału Ostatniej Igły!”";
+            desc.textContent = "Wyważyłeś zielone drzwi i wybiegłeś w chłodną noc, zostawiając za sobą krzyki demonicznego personelu. Nigdy więcej nie pójdziesz na badania okresowe bez czosnku i wody święconej.";
+        }
+
+        statsEl.textContent = `Czas przeżycia: ${Math.floor(state.stats.timeSurvived)}s | Dokumenty: ${state.player.docsFound.length}/6 | Użyte szafki: ${state.stats.lockersUsed}`;
+        endScreen.classList.remove('hidden');
+    }
+
+    function triggerDeath(killerName) {
+        state.running = false;
+        if (document.pointerLockElement) document.exitPointerLock();
+        sound.playJumpscare();
+        document.getElementById('hud').style.display = 'none';
+        document.getElementById('mobile-controls').style.display = 'none';
+
+        const endScreen = document.getElementById('screen-end');
+        const title = document.getElementById('end-title');
+        const sub = document.getElementById('end-subtitle');
+        const desc = document.getElementById('end-desc');
+        const statsEl = document.getElementById('end-stats');
+
+        title.textContent = "ZGON NA ODDZIALE";
+        title.style.color = "#ff2a2a";
+        sub.textContent = `Sprawca zabiegu: ${killerName}`;
+        desc.textContent = DEATH_COMMENTS[Math.floor(Math.random() * DEATH_COMMENTS.length)];
+        statsEl.textContent = `Zebrane cyfry kodu: ${state.player.codesFound.length}/5 | Dokumenty: ${state.player.docsFound.length}/6`;
+
+        document.getElementById('btn-end-checkpoint').classList.remove('hidden');
+        endScreen.classList.remove('hidden');
+    }
+
+    /* ========================================================================
+       8. AKTUALIZACJA LOGIKI, AI PRZECIWNIKÓW I PRZEDMIOTÓW
+       ======================================================================== */
+    function hasLineOfSight(x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const dist = Math.hypot(dx, dy);
+        const steps = Math.ceil(dist * 4);
+        for (let i = 1; i < steps; i++) {
+            const t = i / steps;
+            const cx = Math.floor(x1 + dx * t);
+            const cy = Math.floor(y1 + dy * t);
+            if (cx >= 0 && cy >= 0 && cx < 24 && cy < 24) {
+                if (state.map[cy][cx] > 0) return false;
+            }
+        }
+        return true;
+    }
+
+    function updateGame(dt) {
+        if (!state.running || state.paused) return;
+
+        state.stats.timeSurvived += dt;
+        const p = state.player;
+
+        // Odkrywanie minimapy wokół gracza
+        const px = Math.floor(p.x);
+        const py = Math.floor(p.y);
+        for (let dy = -2; dy <= 2; dy++) {
+            for (let dx = -2; dx <= 2; dx++) {
+                if (px + dx >= 0 && py + dy >= 0 && px + dx < 24 && py + dy < 24) {
+                    state.explored[py + dy][px + dx] = true;
+                }
+            }
+        }
+
+        // Migotanie świetlówek
+        if (Math.random() < 0.04) {
+            flickerLight = 0.55 + Math.random() * 0.45;
+        } else {
+            flickerLight += (1.0 - flickerLight) * 0.15;
+        }
+
+        // Bateria latarki i poziom strachu
+        if (p.flashlight && !state.inLocker) {
+            p.battery = Math.max(0, p.battery - dt * 1.35);
+            if (p.battery <= 0) p.flashlight = false;
+            p.fear = Math.max(5, p.fear - dt * 1.5);
+        } else {
+            // W ciemności strach rośnie
+            p.fear = Math.min(100, p.fear + dt * 2.2);
+        }
+
+        // Bicie serca przy wysokim strachu
+        if (p.fear > 45) {
+            sound.heartbeatTimer -= dt;
+            if (sound.heartbeatTimer <= 0) {
+                sound.playHeartbeat(p.fear);
+                sound.heartbeatTimer = Math.max(0.35, 1.2 - (p.fear / 100) * 0.8);
+            }
+        }
+
+        // Ruch gracza (jeśli nie w szafce)
+        let isSprinting = false;
+        let moveForward = 0;
+        let moveStrafe = 0;
+
+        if (!state.inLocker) {
+            if (keys['KeyW'] || keys['ArrowUp']) moveForward += 1;
+            if (keys['KeyS'] || keys['ArrowDown']) moveForward -= 1;
+            if (keys['KeyA']) moveStrafe -= 1;
+            if (keys['KeyD']) moveStrafe += 1;
+
+            // Dodaj wejście z mobilnego joysticka
+            moveForward += mobileJoy.y;
+            moveStrafe += mobileJoy.x;
+
+            if (keys['ArrowLeft'] || keys['KeyQ']) rotatePlayer(-2.2 * dt);
+            if (keys['ArrowRight']) rotatePlayer(2.2 * dt);
+
+            const wantsSprint = (keys['ShiftLeft'] || keys['ShiftRight'] || mobileSprint) && (moveForward !== 0 || moveStrafe !== 0);
+            if (wantsSprint && p.stamina > 5) {
+                isSprinting = true;
+                p.stamina = Math.max(0, p.stamina - dt * 28);
+            } else {
+                p.stamina = Math.min(100, p.stamina + dt * 16);
+            }
+
+            const speed = (isSprinting ? 4.8 : 2.9) * dt;
+            const len = Math.hypot(moveForward, moveStrafe);
+            if (len > 0.05) {
+                const normF = moveForward / Math.max(1, len);
+                const normS = moveStrafe / Math.max(1, len);
+
+                const vx = (p.dirX * normF + p.planeX * normS) * speed;
+                const vy = (p.dirY * normF + p.planeY * normS) * speed;
+
+                const margin = 0.25;
+                if (isWalkable(p.x + vx + Math.sign(vx) * margin, p.y)) p.x += vx;
+                if (isWalkable(p.x, p.y + vy + Math.sign(vy) * margin)) p.y += vy;
+
+                p.stepDist += Math.hypot(vx, vy);
+                p.bobPhase += dt * (isSprinting ? 14 : 9);
+                if (p.stepDist > (isSprinting ? 1.5 : 1.9)) {
+                    sound.playStep(isSprinting);
+                    p.stepDist = 0;
+                }
+            } else {
+                p.bobPhase = 0;
+            }
+        }
+
+        // Zbieranie przedmiotów
+        state.items.forEach(item => {
+            if (item.collected || item.type === 'bed') return;
+            const d = Math.hypot(item.x - p.x, item.y - p.y);
+            if (d < 0.75) {
+                item.collected = true;
+                sound.playPickup();
+                if (item.type === 'medkit') {
+                    p.hp = Math.min(100, p.hp + 40);
+                    showMemeTicker("Znalazłeś Apteczkę! +40 HP (paracetamol czyni cuda).");
+                } else if (item.type === 'battery') {
+                    p.battery = Math.min(100, p.battery + 60);
+                    showMemeTicker("Znalazłeś Baterię! +60% mocy latarki.");
+                } else if (item.type === 'code') {
+                    p.codesFound.push({ digit: item.digit, idx: item.idx });
+                    showMemeTicker(`ZDOBYTO FRAGMENT KODU [${item.idx + 1}/5]: Cyfra "${item.digit}"!`);
+                    saveCheckpoint(`Zebrano cyfrę kodu (${p.codesFound.length}/5).`);
+                } else if (item.type === 'key') {
+                    p.hasKey = true;
+                    showMemeTicker("ZDOBYTO KLUCZ ORDYNATORA! Możesz teraz otworzyć Gabinet Xanaxara.");
+                    saveCheckpoint("Zdobyto Klucz Ordynatora.");
+                } else if (item.type === 'stamp') {
+                    p.hasStamp = true;
+                    showMemeTicker("RELIKT: ZŁOTA PIECZĄTKA NFZ! Zwiększa obrażenia przeciwko Xanaxarowi!");
+                } else if (item.type === 'doc') {
+                    p.docsFound.push(item.docId);
+                    const doc = DOCUMENTS_DATA.find(dc => dc.id === item.docId);
+                    showMemeTicker(`DOKUMENT [J]: "${doc.title}"`);
+                }
+            }
+        });
+
+        // AI Przeciwników
+        state.enemies.forEach(enemy => {
+            if (enemy.attackCooldown > 0) enemy.attackCooldown -= dt;
+            const dx = p.x - enemy.x;
+            const dy = p.y - enemy.y;
+            const dist = Math.hypot(dx, dy);
+            const canSee = !state.inLocker && dist < 11 && hasLineOfSight(enemy.x, enemy.y, p.x, p.y);
+            const hearsSprint = !state.inLocker && isSprinting && dist < 8.5;
+
+            if (dist < 6 && !state.inLocker) {
+                p.fear = Math.min(100, p.fear + dt * 5);
+            }
+
+            // 1. DOKTOR IGŁOWICZ & ORDYNATOR CHAOSU (Patrol / Pościg)
+            if (enemy.type === 'iglowicz' || enemy.type === 'ordynator') {
+                if (canSee || hearsSprint) {
+                    if (enemy.state !== 'chase') {
+                        enemy.state = 'chase';
+                        showEnemySubtitle(enemy.name, enemy.quote);
+                        if (dist < 5) sound.playJumpscare();
+                    }
+                    // Biegnij w stronę gracza
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+                    const spd = enemy.chaseSpeed * dt;
+                    if (isWalkable(enemy.x + nx * spd, enemy.y)) enemy.x += nx * spd;
+                    if (isWalkable(enemy.x, enemy.y + ny * spd)) enemy.y += ny * spd;
+                } else {
+                    enemy.state = 'patrol';
+                    enemy.patrolTimer -= dt;
+                    if (enemy.patrolTimer <= 0) {
+                        const dirs = [[1,0], [-1,0], [0,1], [0,-1]];
+                        const pick = dirs[Math.floor(Math.random() * dirs.length)];
+                        enemy.dirX = pick[0];
+                        enemy.dirY = pick[1];
+                        enemy.patrolTimer = 2 + Math.random() * 2.5;
+                    }
+                    const spd = enemy.speed * dt;
+                    if (isWalkable(enemy.x + enemy.dirX * spd, enemy.y + enemy.dirY * spd)) {
+                        enemy.x += enemy.dirX * spd;
+                        enemy.y += enemy.dirY * spd;
+                    } else {
+                        enemy.patrolTimer = 0;
+                    }
+                }
+
+                // Atak z bliska
+                if (dist < 0.85 && !state.inLocker && enemy.attackCooldown <= 0) {
+                    const dmg = enemy.type === 'ordynator' ? 40 : 28;
+                    p.hp -= dmg;
+                    enemy.attackCooldown = 1.4;
+                    damageFlashTimer = 0.35;
+                    sound.playJumpscare();
+                    showEnemySubtitle(enemy.name, enemy.quote);
+                    if (p.hp <= 0) triggerDeath(enemy.name);
+                }
+            }
+
+            // 2. SIOSTRA LUCYFERIA (Weeping Angel - rusza się gdy gracz NIE patrzy)
+            else if (enemy.type === 'lucyferia') {
+                if (!state.inLocker && dist < 13) {
+                    // Iloczyn skalarny kierunku wzroku gracza i wektora do Lucyferii
+                    const toEnemyX = (enemy.x - p.x) / dist;
+                    const toEnemyY = (enemy.y - p.y) / dist;
+                    const dot = p.dirX * toEnemyX + p.dirY * toEnemyY;
+
+                    // Jeśli gracz patrzy w inną stronę (dot < 0.45) lub ma wyłączoną latarkę
+                    const playerLookingAtHer = dot > 0.45 && p.flashlight && hasLineOfSight(p.x, p.y, enemy.x, enemy.y);
+                    if (!playerLookingAtHer) {
+                        const nx = dx / dist;
+                        const ny = dy / dist;
+                        const spd = enemy.speed * dt;
+                        if (isWalkable(enemy.x + nx * spd, enemy.y)) enemy.x += nx * spd;
+                        if (isWalkable(enemy.x, enemy.y + ny * spd)) enemy.y += ny * spd;
+                    }
+
+                    if (dist < 0.85 && enemy.attackCooldown <= 0) {
+                        p.hp -= 32;
+                        enemy.attackCooldown = 1.5;
+                        damageFlashTimer = 0.35;
+                        sound.playJumpscare();
+                        showEnemySubtitle(enemy.name, enemy.quote);
+                        // Po ataku teleportuje się nieco dalej, dając szansę na reakcję
+                        enemy.x = 18.5;
+                        enemy.y = 5.5;
+                        if (p.hp <= 0) triggerDeath(enemy.name);
+                    }
+                }
+            }
+
+            // 3. WIELKI XANAXAR (BOSS FINAŁOWY)
+            else if (enemy.type === 'xanaxar') {
+                if (dist > 1.8) {
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+                    const spd = enemy.speed * dt;
+                    if (isWalkable(enemy.x + nx * spd, enemy.y)) enemy.x += nx * spd;
+                    if (isWalkable(enemy.x, enemy.y + ny * spd)) enemy.y += ny * spd;
+                }
+                enemy.castTimer -= dt;
+                if (enemy.castTimer <= 0) {
+                    enemy.castTimer = 2.4;
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+                    state.projectiles.push({
+                        x: enemy.x,
+                        y: enemy.y,
+                        vx: nx * 4.5,
+                        vy: ny * 4.5
+                    });
+                    sound.playClick(300);
+                }
+            }
+        });
+
+        // Pociski magiczne Xanaxara
+        for (let i = state.projectiles.length - 1; i >= 0; i--) {
+            const proj = state.projectiles[i];
+            proj.x += proj.vx * dt;
+            proj.y += proj.vy * dt;
+            if (!isWalkable(proj.x, proj.y)) {
+                state.projectiles.splice(i, 1);
+                continue;
+            }
+            if (Math.hypot(proj.x - p.x, proj.y - p.y) < 0.55) {
+                p.hp -= 20;
+                damageFlashTimer = 0.3;
+                sound.playClick(150);
+                showMemeTicker("Trafiła Cię Klątwa Odmowy Refundacji! -20 HP");
+                state.projectiles.splice(i, 1);
+                if (p.hp <= 0) triggerDeath("Wielki Xanaxar");
+            }
+        }
+
+        // Losowe memowe powiadomienia co ~16 sekund
+        memeTimer -= dt;
+        if (memeTimer <= 0) {
+            memeTimer = 15 + Math.random() * 8;
+            const msg = MEME_MESSAGES[Math.floor(Math.random() * MEME_MESSAGES.length)];
+            showMemeTicker(msg);
+            if (Math.random() < 0.35) sound.playMemeSound();
+        }
+
+        if (subtitleTimer > 0) {
+            subtitleTimer -= dt;
+            if (subtitleTimer <= 0) {
+                document.getElementById('enemy-subtitle').style.display = 'none';
+            }
+        }
+
+        if (damageFlashTimer > 0) {
+            damageFlashTimer -= dt;
+            document.getElementById('damage-flash').style.opacity = Math.max(0, damageFlashTimer * 2);
+        }
+
+        updateHUD();
+    }
+
+    function updateHUD() {
+        const p = state.player;
+        document.getElementById('hp-val').textContent = `${Math.max(0, Math.ceil(p.hp))}%`;
+        document.getElementById('hp-bar').style.width = `${Math.max(0, p.hp)}%`;
+
+        document.getElementById('fear-val').textContent = `${Math.ceil(p.fear)}%`;
+        document.getElementById('fear-bar').style.width = `${p.fear}%`;
+
+        document.getElementById('bat-val').textContent = `${Math.ceil(p.battery)}%`;
+        document.getElementById('bat-bar').style.width = `${p.battery}%`;
+
+        document.getElementById('stam-val').textContent = `${Math.ceil(p.stamina)}%`;
+        document.getElementById('stam-bar').style.width = `${p.stamina}%`;
+
+        const codeBadge = document.getElementById('inv-code');
+        codeBadge.textContent = `KOD: ${p.codesFound.length}/5`;
+        codeBadge.classList.toggle('active', p.codesFound.length === 5);
+
+        const keyBadge = document.getElementById('inv-key');
+        keyBadge.textContent = p.hasKey ? 'KLUCZ: TAK' : 'KLUCZ: BRAK';
+        keyBadge.classList.toggle('active', p.hasKey);
+
+        document.getElementById('inv-docs').textContent = `AKTA [J]: ${p.docsFound.length}/6`;
+
+        if (state.bossFight) {
+            document.getElementById('boss-hp-bar').style.width = `${state.bossHp}%`;
+        }
+
+        // Aktualizacja celu misji
+        const objEl = document.getElementById('objective-text');
+        if (state.bossFight) {
+            objEl.textContent = "CEL: Pokonaj Xanaxara! Podejdź blisko i naciskaj [E]!";
+        } else if (state.bossHp <= 0) {
+            objEl.textContent = "CEL: Ucieknij przez zielone drzwi WYJŚCIA na południu!";
+        } else if (p.codesFound.length === 5 && p.hasKey) {
+            objEl.textContent = "CEL: Otwórz drzwi Gabinetu Xanaxara (środek południa)!";
+        } else {
+            objEl.textContent = `CEL: Zbierz 5 cyfr kodu (${p.codesFound.length}/5) oraz Klucz Ordynatora.`;
+        }
+
+        // Podpowiedź interakcji na środku ekranu
+        const cross = document.getElementById('crosshair');
+        const prompt = document.getElementById('interact-prompt');
+        if (state.inLocker) {
+            cross.classList.add('interactable');
+            prompt.style.display = 'block';
+            prompt.textContent = '[E] Wyjdź z szafki';
+        } else {
+            const target = getLookTarget();
+            if (target && [3, 4, 5, 6, 7, 8].includes(target.tile)) {
+                cross.classList.add('interactable');
+                prompt.style.display = 'block';
+                const labels = {
+                    3: '[E] Schowaj się w szafce',
+                    4: '[E] Otwórz drzwi',
+                    5: '[E] Terminal Gabinetu Xanaxara',
+                    6: '[E] Sprawdź monitor',
+                    7: '[E] Drzwi Wyjściowe',
+                    8: '[E] Zbadaj pękniętą ścianę'
+                };
+                prompt.textContent = labels[target.tile];
+            } else {
+                cross.classList.remove('interactable');
+                prompt.style.display = 'none';
+            }
+        }
+
+        // Efekt VHS przy wysokim poziomie strachu
+        const vhs = document.getElementById('vhs-overlay');
+        if (p.fear > 65) {
+            vhs.style.boxShadow = `inset 0 0 ${p.fear * 0.7}px rgba(155, 89, 182, 0.55)`;
+        } else {
+            vhs.style.boxShadow = 'none';
+        }
+    }
+
+    /* ========================================================================
+       9. SILNIK RENDEROWANIA 3D (RAYCASTING + SPRITE'Y + MINIMAPA)
+       ======================================================================== */
+    function resizeCanvas() {
+        // Rozdzielczość wewnętrzna zoptymalizowana dla płynnego raycastingu 60 FPS
+        const aspect = window.innerWidth / window.innerHeight;
+        canvas.height = 360;
+        canvas.width = Math.floor(360 * aspect);
+        ctx.imageSmoothingEnabled = false;
+    }
+
+    function renderScene() {
+        const w = canvas.width;
+        const h = canvas.height;
+        const p = state.player;
+
+        // Efekt kołysania kamery przy chodzeniu (headbob)
+        const bobOffset = Math.sin(p.bobPhase) * 6;
+        const halfH = h / 2 + bobOffset;
+
+        // Sufit i podłoga (mroczny gradient szpitalny)
+        const lightBoost = (p.flashlight && !state.inLocker) ? 1.0 : 0.28;
+        const ceilGrad = ctx.createLinearGradient(0, 0, 0, halfH);
+        ceilGrad.addColorStop(0, '#040506');
+        ceilGrad.addColorStop(1, '#111619');
+        ctx.fillStyle = ceilGrad;
+        ctx.fillRect(0, 0, w, halfH);
+
+        const floorGrad = ctx.createLinearGradient(0, halfH, 0, h);
+        floorGrad.addColorStop(0, '#0c0f10');
+        floorGrad.addColorStop(1, '#1b2224');
+        ctx.fillStyle = floorGrad;
+        ctx.fillRect(0, halfH, w, h - halfH);
+
+        // Jeśli gracz siedzi w szafce, renderuj wąską szczelinę
+        if (state.inLocker) {
+            ctx.fillStyle = '#050709';
+            ctx.fillRect(0, 0, w, h);
+            return;
+        }
+
+        zBuffer = new Array(w);
+
+        // --- RAYCASTING ŚCIAN ---
+        for (let x = 0; x < w; x++) {
+            const cameraX = 2 * x / w - 1;
+            const rayDirX = p.dirX + p.planeX * cameraX;
+            const rayDirY = p.dirY + p.planeY * cameraX;
+
+            let mapX = Math.floor(p.x);
+            let mapY = Math.floor(p.y);
+
+            const deltaDistX = (rayDirX === 0) ? 1e30 : Math.abs(1 / rayDirX);
+            const deltaDistY = (rayDirY === 0) ? 1e30 : Math.abs(1 / rayDirY);
+
+            let stepX, stepY;
+            let sideDistX, sideDistY;
+
+            if (rayDirX < 0) {
+                stepX = -1;
+                sideDistX = (p.x - mapX) * deltaDistX;
+            } else {
+                stepX = 1;
+                sideDistX = (mapX + 1.0 - p.x) * deltaDistX;
+            }
+            if (rayDirY < 0) {
+                stepY = -1;
+                sideDistY = (p.y - mapY) * deltaDistY;
+            } else {
+                stepY = 1;
+                sideDistY = (mapY + 1.0 - p.y) * deltaDistY;
+            }
+
+            let hit = 0;
+            let side = 0;
+            while (hit === 0) {
+                if (sideDistX < sideDistY) {
+                    sideDistX += deltaDistX;
+                    mapX += stepX;
+                    side = 0;
+                } else {
+                    sideDistY += deltaDistY;
+                    mapY += stepY;
+                    side = 1;
+                }
+                if (mapX < 0 || mapY < 0 || mapX >= 24 || mapY >= 24) {
+                    hit = 1;
+                } else if (state.map[mapY][mapX] > 0) {
+                    hit = state.map[mapY][mapX];
+                }
+            }
+
+            const perpWallDist = (side === 0) ? (sideDistX - deltaDistX) : (sideDistY - deltaDistY);
+            zBuffer[x] = perpWallDist;
+
+            const lineHeight = Math.floor(h / perpWallDist);
+            const drawStart = Math.floor(-lineHeight / 2 + halfH);
+
+            let wallX = (side === 0) ? (p.y + perpWallDist * rayDirY) : (p.x + perpWallDist * rayDirX);
+            wallX -= Math.floor(wallX);
+
+            let texX = Math.floor(wallX * TEX_SIZE);
+            if (side === 0 && rayDirX > 0) texX = TEX_SIZE - texX - 1;
+            if (side === 1 && rayDirY < 0) texX = TEX_SIZE - texX - 1;
+
+            const tex = textures[hit] || textures[1];
+            ctx.drawImage(tex, texX, 0, 1, TEX_SIZE, x, drawStart, 1, lineHeight);
+
+            // Cieniowanie odległości + stożek latarki + migotanie świetlówek
+            const centerBeam = Math.max(0, 1 - Math.abs(cameraX) * 1.15);
+            const maxRange = p.flashlight ? (9.5 + centerBeam * 5.0) : 3.2;
+            let shade = Math.min(0.96, (perpWallDist / maxRange));
+            if (side === 1) shade = Math.min(0.97, shade + 0.12);
+            shade = Math.min(0.98, shade / flickerLight);
+
+            // Czerwone światło alarmowe w pobliżu Gabinetu Xanaxara
+            if (hit === 5 || (mapY > 15 && mapX > 9 && mapX < 16)) {
+                const pulse = (Math.sin(performance.now() * 0.006) + 1) * 0.15;
+                ctx.fillStyle = `rgba(180, 10, 10, ${pulse})`;
+                ctx.fillRect(x, drawStart, 1, lineHeight);
+            }
+
+            ctx.fillStyle = `rgba(4, 5, 7, ${shade})`;
+            ctx.fillRect(x, drawStart, 1, lineHeight);
+        }
+
+        // --- RENDEROWANIE SPRITE'ÓW (PRZECIWNICY, PRZEDMIOTY, POCISKI) ---
+        const allSprites = [];
+
+        state.items.forEach(item => {
+            if (!item.collected) {
+                allSprites.push({
+                    x: item.x,
+                    y: item.y,
+                    tex: sprites[item.type] || sprites.doc,
+                    scale: item.type === 'bed' ? 0.9 : 0.65
+                });
+            }
+        });
+
+        state.enemies.forEach(e => {
+            allSprites.push({
+                x: e.x,
+                y: e.y,
+                tex: sprites[e.type],
+                scale: 1.0
+            });
+        });
+
+        state.projectiles.forEach(proj => {
+            allSprites.push({
+                x: proj.x,
+                y: proj.y,
+                tex: sprites.orb,
+                scale: 0.5
+            });
+        });
+
+        // Sortowanie od najdalszych do najbliższych
+        allSprites.sort((a, b) => {
+            const distA = (p.x - a.x) ** 2 + (p.y - a.y) ** 2;
+            const distB = (p.x - b.x) ** 2 + (p.y - b.y) ** 2;
+            return distB - distA;
+        });
+
+        const invDet = 1.0 / (p.planeX * p.dirY - p.dirX * p.planeY);
+
+        allSprites.forEach(sp => {
+            const spriteX = sp.x - p.x;
+            const spriteY = sp.y - p.y;
+
+            const transformX = invDet * (p.dirY * spriteX - p.dirX * spriteY);
+            const transformY = invDet * (-p.planeY * spriteX + p.planeX * spriteY);
+
+            if (transformY <= 0.15) return;
+
+            const spriteScreenX = Math.floor((w / 2) * (1 + transformX / transformY));
+            const spriteHeight = Math.abs(Math.floor((h / transformY) * sp.scale));
+            const spriteWidth = spriteHeight;
+
+            const vMoveScreen = Math.floor(((1 - sp.scale) * h) / (2 * transformY));
+            const drawStartY = Math.floor(-spriteHeight / 2 + halfH + vMoveScreen);
+            const drawStartX = Math.floor(-spriteWidth / 2 + spriteScreenX);
+            const drawEndX = drawStartX + spriteWidth;
+
+            const maxRange = p.flashlight ? 12 : 4;
+            const fog = Math.min(0.95, transformY / maxRange);
+
+            for (let stripe = Math.max(0, drawStartX); stripe < Math.min(w, drawEndX); stripe++) {
+                if (transformY < zBuffer[stripe]) {
+                    const texX = Math.floor((stripe - drawStartX) * TEX_SIZE / spriteWidth);
+                    ctx.drawImage(sp.tex, texX, 0, 1, TEX_SIZE, stripe, drawStartY, 1, spriteHeight);
+                    if (fog > 0.05) {
+                        ctx.fillStyle = `rgba(4, 5, 7, ${fog})`;
+                        ctx.fillRect(stripe, drawStartY, 1, spriteHeight);
+                    }
+                }
+            }
+        });
+
+        // Efekt trzymanej latarki w prawym dolnym rogu
+        if (p.flashlight) {
+            ctx.fillStyle = '#1c242b';
+            ctx.fillRect(w - 65, h - 42 + bobOffset * 0.5, 42, 46);
+            ctx.fillStyle = 'rgba(255, 250, 205, 0.08)';
+            ctx.beginPath();
+            ctx.arc(w / 2, h / 2, h * 0.42, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    function renderMinimap() {
+        const size = miniCanvas.width;
+        const cell = size / 24;
+        miniCtx.fillStyle = '#050708';
+        miniCtx.fillRect(0, 0, size, size);
+
+        for (let y = 0; y < 24; y++) {
+            for (let x = 0; x < 24; x++) {
+                if (!state.explored[y][x]) continue;
+                const t = state.map[y][x];
+                if (t === 0) miniCtx.fillStyle = '#1c2329';
+                else if (t === 3) miniCtx.fillStyle = '#2980b9'; // Szafki na niebiesko
+                else if (t === 4) miniCtx.fillStyle = '#8e6c4f'; // Drzwi
+                else if (t === 5) miniCtx.fillStyle = '#9b59b6'; // Gabinet Xanaxara
+                else if (t === 7) miniCtx.fillStyle = '#2ecc71'; // Wyjście
+                else miniCtx.fillStyle = '#4f5b66';
+                miniCtx.fillRect(x * cell, y * cell, cell, cell);
+            }
+        }
+
+        // Przedmioty na odkrytej mapie
+        state.items.forEach(item => {
+            if (item.collected || item.type === 'bed') return;
+            const ix = Math.floor(item.x);
+            const iy = Math.floor(item.y);
+            if (state.explored[iy] && state.explored[iy][ix]) {
+                miniCtx.fillStyle = item.type === 'code' ? '#2ecc71' : '#f1c40f';
+                miniCtx.fillRect(item.x * cell - 2, item.y * cell - 2, 4, 4);
+            }
+        });
+
+        // Gracz
+        const p = state.player;
+        miniCtx.fillStyle = '#ff2a2a';
+        miniCtx.beginPath();
+        miniCtx.arc(p.x * cell, p.y * cell, 3, 0, Math.PI * 2);
+        miniCtx.fill();
+
+        miniCtx.strokeStyle = '#ff2a2a';
+        miniCtx.beginPath();
+        miniCtx.moveTo(p.x * cell, p.y * cell);
+        miniCtx.lineTo((p.x + p.dirX * 1.5) * cell, (p.y + p.dirY * 1.5) * cell);
+        miniCtx.stroke();
+    }
+
+    /* ========================================================================
+       10. PĘTLA GŁÓWNA I STEROWANIE (DESKTOP + MOBILE)
+       ======================================================================== */
+    function gameLoop(timestamp) {
+        const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+        lastTime = timestamp;
+
+        if (state.running && !state.paused) {
+            updateGame(dt);
+            renderScene();
+            renderMinimap();
+        }
+        requestAnimationFrame(gameLoop);
+    }
+
+    // Klawiatura
+    window.addEventListener('keydown', e => {
+        keys[e.code] = true;
+        if (!state.running) return;
+
+        if (e.code === 'KeyF' && !state.paused) {
+            if (state.player.battery > 0) {
+                state.player.flashlight = !state.player.flashlight;
+                sound.playClick(750);
+            } else {
+                showMemeTicker("Bateria rozładowana! Szukaj żółtych baterii.");
+            }
+        } else if (e.code === 'KeyE' && !state.paused) {
+            handleInteract();
+        } else if (e.code === 'KeyJ') {
+            toggleJournal();
+        } else if (e.code === 'Escape') {
+            togglePause();
+        }
+    });
+
+    window.addEventListener('keyup', e => {
+        keys[e.code] = false;
+    });
+
+    // Pointer Lock i obrót myszą
+    canvas.addEventListener('click', () => {
+        if (state.running && !state.paused && document.pointerLockElement !== canvas) {
+            canvas.requestPointerLock?.();
+        }
+    });
+
+    window.addEventListener('mousemove', e => {
+        if (document.pointerLockElement === canvas && state.running && !state.paused) {
+            const sens = state.options.sensitivity * 0.0007;
+            rotatePlayer(e.movementX * sens);
+        }
+    });
+
+    // Sterowanie dotykowe (Mobile)
+    const mobileJoy = { x: 0, y: 0, active: false, id: null };
+    let mobileSprint = false;
+    let lookTouchId = null;
+    let lastLookX = 0;
+
+    function setupMobileControls() {
+        const joyZone = document.getElementById('joy-zone');
+        const joyKnob = document.getElementById('joy-knob');
+        const lookZone = document.getElementById('look-zone');
+
+        joyZone.addEventListener('touchstart', e => {
+            e.preventDefault();
+            const t = e.changedTouches[0];
+            mobileJoy.active = true;
+            mobileJoy.id = t.identifier;
+            updateJoystick(t);
+        });
+
+        joyZone.addEventListener('touchmove', e => {
+            e.preventDefault();
+            for (let t of e.changedTouches) {
+                if (t.identifier === mobileJoy.id) updateJoystick(t);
+            }
+        });
+
+        const endJoy = e => {
+            for (let t of e.changedTouches) {
+                if (t.identifier === mobileJoy.id) {
+                    mobileJoy.active = false;
+                    mobileJoy.x = 0;
+                    mobileJoy.y = 0;
+                    joyKnob.style.transform = `translate(0px, 0px)`;
+                }
+            }
+        };
+        joyZone.addEventListener('touchend', endJoy);
+        joyZone.addEventListener('touchcancel', endJoy);
+
+        function updateJoystick(touch) {
+            const rect = joyZone.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const maxR = rect.width / 2 - 15;
+            let dx = touch.clientX - cx;
+            let dy = touch.clientY - cy;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxR) {
+                dx = (dx / dist) * maxR;
+                dy = (dy / dist) * maxR;
+            }
+            joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            mobileJoy.x = dx / maxR;
+            mobileJoy.y = -dy / maxR;
+        }
+
+        lookZone.addEventListener('touchstart', e => {
+            const t = e.changedTouches[0];
+            lookTouchId = t.identifier;
+            lastLookX = t.clientX;
+        });
+
+        lookZone.addEventListener('touchmove', e => {
+            e.preventDefault();
+            for (let t of e.changedTouches) {
+                if (t.identifier === lookTouchId && state.running && !state.paused) {
+                    const dx = t.clientX - lastLookX;
+                    lastLookX = t.clientX;
+                    rotatePlayer(dx * state.options.sensitivity * 0.0014);
+                }
+            }
+        });
+
+        document.getElementById('m-flash-btn').addEventListener('click', () => {
+            if (state.player.battery > 0) {
+                state.player.flashlight = !state.player.flashlight;
+                sound.playClick(750);
+            }
+        });
+        document.getElementById('m-interact-btn').addEventListener('click', handleInteract);
+        document.getElementById('m-journal-btn').addEventListener('click', toggleJournal);
+        document.getElementById('m-pause-btn').addEventListener('click', togglePause);
+
+        const sprintBtn = document.getElementById('m-sprint-btn');
+        sprintBtn.addEventListener('touchstart', e => { e.preventDefault(); mobileSprint = true; });
+        sprintBtn.addEventListener('touchend', () => { mobileSprint = false; });
+    }
+
+    function checkMobileVisibility() {
+        const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || state.options.forceMobile;
+        document.getElementById('mobile-controls').style.display = (isTouch && state.running) ? 'block' : 'none';
+    }
+
+    /* ========================================================================
+       11. OBSŁUGA INTERFEJSU MENU, MODALI I KLAWIATURY KODU
+       ======================================================================== */
+    function startGameplayUI() {
+        document.querySelectorAll('.screen-overlay').forEach(el => el.classList.add('hidden'));
+        document.getElementById('hud').style.display = 'block';
+        checkMobileVisibility();
+        sound.init();
+        lastTime = performance.now();
+    }
+
+    function togglePause() {
+        if (!state.running) return;
+        const pauseEl = document.getElementById('screen-pause');
+        const journalEl = document.getElementById('screen-journal');
+        if (!journalEl.classList.contains('hidden')) {
+            journalEl.classList.add('hidden');
+            state.paused = false;
+            return;
+        }
+        state.paused = !state.paused;
+        pauseEl.classList.toggle('hidden', !state.paused);
+        if (state.paused && document.pointerLockElement) document.exitPointerLock();
+    }
+
+    function toggleJournal() {
+        if (!state.running) return;
+        const journalEl = document.getElementById('screen-journal');
+        const isOpening = journalEl.classList.contains('hidden');
+        if (isOpening) {
+            renderJournal();
+            state.paused = true;
+            journalEl.classList.remove('hidden');
+            if (document.pointerLockElement) document.exitPointerLock();
+        } else {
+            journalEl.classList.add('hidden');
+            state.paused = false;
+        }
+    }
+
+    // Przyciski menu
+    document.getElementById('btn-new-game').addEventListener('click', () => {
+        sound.init();
+        document.getElementById('screen-menu').classList.add('hidden');
+        document.getElementById('screen-intro').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-start-play').addEventListener('click', () => {
+        initNewGame();
+        startGameplayUI();
+    });
+
+    document.getElementById('btn-continue').addEventListener('click', () => {
+        sound.init();
+        if (loadCheckpoint()) {
+            startGameplayUI();
+        }
+    });
+
+    document.getElementById('btn-options').addEventListener('click', () => {
+        document.getElementById('screen-menu').classList.add('hidden');
+        document.getElementById('screen-options').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-close-options').addEventListener('click', () => {
+        state.options.sensitivity = Number(document.getElementById('opt-sens').value);
+        state.options.volume = Number(document.getElementById('opt-vol').value) / 100;
+        state.options.forceMobile = document.getElementById('opt-mobile').checked;
+        sound.setVolume(state.options.volume);
+        document.getElementById('screen-options').classList.add('hidden');
+        document.getElementById('screen-menu').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-howto').addEventListener('click', () => {
+        document.getElementById('screen-menu').classList.add('hidden');
+        document.getElementById('screen-howto').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-close-howto').addEventListener('click', () => {
+        document.getElementById('screen-howto').classList.add('hidden');
+        document.getElementById('screen-menu').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-close-journal').addEventListener('click', toggleJournal);
+    document.getElementById('btn-resume').addEventListener('click', togglePause);
+    document.getElementById('btn-pause-journal').addEventListener('click', () => {
+        document.getElementById('screen-pause').classList.add('hidden');
+        renderJournal();
+        document.getElementById('screen-journal').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-restart').addEventListener('click', () => {
+        initNewGame();
+        startGameplayUI();
+    });
+
+    document.getElementById('btn-quit').addEventListener('click', () => {
+        state.running = false;
+        state.paused = false;
+        document.getElementById('hud').style.display = 'none';
+        document.getElementById('mobile-controls').style.display = 'none';
+        document.getElementById('screen-pause').classList.add('hidden');
+        document.getElementById('screen-menu').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-end-checkpoint').addEventListener('click', () => {
+        if (loadCheckpoint()) {
+            startGameplayUI();
+        }
+    });
+
+    document.getElementById('btn-end-restart').addEventListener('click', () => {
+        initNewGame();
+        startGameplayUI();
+    });
+
+    // Klawiatura numeryczna do gabinetu Xanaxara
+    document.querySelectorAll('.key-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const k = btn.dataset.k;
+            sound.playClick(650);
+            if (k === 'C') {
+                state.enteredCode = "";
+            } else if (k === 'OK') {
+                if (state.enteredCode === state.secretCode) {
+                    document.getElementById('screen-keypad').classList.add('hidden');
+                    state.map[16][12] = 0; // Otwarcie drzwi gabinetu
+                    sound.playDoorCreak();
+                    startBossFight();
+                } else {
+                    sound.playMemeSound();
+                    document.getElementById('keypad-hint').textContent = "BŁĘDNY KOD! Spróbuj ponownie.";
+                    state.enteredCode = "";
+                }
+            } else if (state.enteredCode.length < 5) {
+                state.enteredCode += k;
+            }
+            document.getElementById('code-display').textContent = state.enteredCode.padEnd(5, '-');
+        });
+    });
+
+    document.getElementById('btn-close-keypad').addEventListener('click', () => {
+        document.getElementById('screen-keypad').classList.add('hidden');
+    });
+
+    /* ========================================================================
+       12. START APLIKACJI PO ZAŁADOWANIU OKNA
+       ======================================================================== */
+    window.onload = function() {
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        generateAssets();
+        setupMobileControls();
+
+        if (localStorage.getItem('xanaxar_save_v1')) {
+            document.getElementById('btn-continue').disabled = false;
+        }
+
+        lastTime = performance.now();
+        requestAnimationFrame(gameLoop);
+    };
+})();
+</script>
+</body>
+</html>
+```
